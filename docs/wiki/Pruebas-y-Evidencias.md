@@ -37,3 +37,7 @@ Comandos corridos en local:
 1. Crear paginas con el mismo nombre en la Wiki remota.
 2. Copiar contenido desde `docs/wiki/*.md`.
 3. Mantener enlaces entre paginas desde `Home`.
+
+## Evidencia Git Flow (PR real)
+
+- PR creado y mergeado desde `feature/pr-workflow-proof` hacia `main` el 2026-02-10.
