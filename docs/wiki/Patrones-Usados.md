@@ -1,50 +1,98 @@
 # Patrones Usados
 
-## Builder (`reservas/domain/reserva_builder.py`)
+> Navegacion: [[Home]] | [[Decisiones-Arquitectura]] | [[Diagrama-Clases]] | [[Pruebas-y-Evidencias]]
 
-Construye `Reserva` con interfaz fluida y valida invariantes antes de persistir:
+## Caso 1: Procesamiento de Reservas
 
-- Ventana valida
-- Usuario habilitado
-- Compatibilidad vehiculo-cargador
-- Estacion abierta
-- No solapamiento
+- `Modulo`: `reservas`
+- `Problema`: la creacion de reserva combina validaciones de ventana, compatibilidad tecnica, estado del usuario y regla anti-solapamiento.
+- `Solucion Arquitectonica`:
+  - `Service Layer`: `ReservaService` orquesta el flujo transaccional.
+  - `Builder`: `ReservaBuilder` valida invariantes paso a paso antes de persistir.
+  - `Inyeccion de dependencias`: `ReservaService` recibe `CobroService` por constructor.
+- `Snippet clave` (`reservas/application/reserva_service.py`):
 
-## Factory (`pagos/infra/factory.py`)
-
-`PaymentGatewayFactory` selecciona implementacion segun `PAYMENT_BACKEND`:
-
-- `MOCK` -> `MockPasarelaPago`
-- `REAL` -> `RealPasarelaPago`
-
-### Evidencia por variable de entorno
-
-Configuracion:
-
-```bash
-export PAYMENT_BACKEND=MOCK
+```python
+builder = (
+    ReservaBuilder()
+    .con_usuario(usuario)
+    .con_vehiculo(vehiculo)
+    .con_cargador(cargador)
+    .con_ventana(ventana_inicio, ventana_fin)
+)
+if gracia_minutos is not None:
+    builder = builder.con_gracia(gracia_minutos)
+reserva = builder.build()
+reserva.save()
 ```
 
-Resultado esperado:
+- `Resultado`: la vista/API delega y las reglas quedan centralizadas y testeables.
 
-- `PaymentGatewayFactory.crear()` retorna `MockPasarelaPago`.
-- `autorizar(...)` genera un id con prefijo `mock-`.
+## Caso 2: Seleccion de Pasarela de Pago por Entorno
 
-Configuracion:
+- `Modulo`: `pagos`
+- `Problema`: el dominio debe cambiar entre pasarela simulada y real sin tocar servicios de negocio.
+- `Solucion Arquitectonica`:
+  - `Factory`: `PaymentGatewayFactory` selecciona implementacion via `PAYMENT_BACKEND`.
+  - `Abstraccion`: `CobroService` depende de `PasarelaPago`, no de implementaciones concretas.
+- `Snippet clave` (`pagos/infra/factory.py`):
 
-```bash
-export PAYMENT_BACKEND=REAL
+```python
+backend = settings.PAYMENT_BACKEND
+if backend == "MOCK":
+    return MockPasarelaPago()
+if backend == "REAL":
+    return RealPasarelaPago()
+raise ValidationError(f"PAYMENT_BACKEND no soportado: {backend}")
 ```
 
-Resultado esperado:
+- `Resultado`: cambio de backend por configuracion, sin branching en controladores ni modelos.
 
-- `PaymentGatewayFactory.crear()` retorna `RealPasarelaPago`.
-- `autorizar(...)` genera un id con prefijo `real-`.
+## Caso 3: Cierre de Sesion con Cobros Derivados
 
-## Service Layer
+- `Modulo`: `operacion` + `pagos`
+- `Problema`: al finalizar sesion se deben sincronizar estados y generar cobros de energia e idle en una sola unidad de trabajo.
+- `Solucion Arquitectonica`:
+  - `Service Layer`: `SesionCargaService.finalizar_sesion(...)` concentra transicion de estados.
+  - `Composicion de servicios`: usa `CobroService` para materializar los cobros.
+  - `Transaccionalidad`: metodo marcado con `@transaction.atomic`.
+- `Snippet clave` (`operacion/application/sesion_carga_service.py`):
 
-- `ReservaService`
-- `SesionCargaService`
-- `CobroService`
+```python
+sesion.finalizar(kwh_consumidos, liberado_en=liberado_en)
+sesion.reserva.completar()
+sesion.reserva.cargador.estado = EstadoCargador.DISPONIBLE
+sesion.reserva.cargador.save(update_fields=["estado"])
 
-Cada uno concentra reglas de negocio y transacciones; la API solo orquesta.
+cobro_energia = self._cobro_service.generar_cobro(
+    referencia_tipo=TipoReferencia.SESION,
+    referencia_id=sesion.id,
+    tipo=TipoCobro.ENERGIA,
+    monto=self._calcular_costo_energia(sesion.kwh_consumidos),
+    capturar=True,
+)
+```
+
+- `Resultado`: consistencia entre sesion, reserva, estado del cargador y cobros asociados.
+
+## Caso 4: API Delgada (Orquestacion)
+
+- `Modulo`: `api`
+- `Problema`: meter reglas de dominio en endpoints DRF eleva acoplamiento y duplica validaciones.
+- `Solucion Arquitectonica`:
+  - `Thin Controllers`: vistas validan entrada y delegan al Service Layer.
+  - `DI ligera`: `api/dependencies.py` centraliza creacion de servicios.
+  - `Errores de dominio`: se traducen en respuestas HTTP controladas.
+- `Snippet clave` (`api/views.py`):
+
+```python
+serializer = ReservaCreateSerializer(data=request.data)
+serializer.is_valid(raise_exception=True)
+try:
+    reserva = get_reserva_service().crear_reserva(**serializer.validated_data)
+except DomainError as exc:
+    return _error_response(exc)
+return Response(ReservaSerializer(reserva).data, status=status.HTTP_201_CREATED)
+```
+
+- `Resultado`: endpoints simples, reglas unificadas y menor costo de mantenimiento.

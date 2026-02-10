@@ -1,5 +1,9 @@
 # Diagrama de Clases (Mermaid)
 
+> Navegacion: [[Home]] | [[Decisiones-Arquitectura]] | [[Patrones-Usados]] | [[Pruebas-y-Evidencias]]
+
+## Vista principal del dominio
+
 ```mermaid
 classDiagram
 direction LR
@@ -52,6 +56,7 @@ class Reserva {
   +cancelar()
   +registrar_check_in()
   +marcar_no_show()
+  +completar()
 }
 
 class SesionCarga {
@@ -82,12 +87,30 @@ Usuario "1" --> "0..*" Reserva : crea
 Estacion "1" --> "1..*" Cargador : contiene
 Cargador "1" --> "0..*" Reserva : recibe
 Reserva "1" --> "0..1" SesionCarga : genera
-Reserva "1" --> "0..*" Cobro : no_show/reserva
-SesionCarga "1" --> "0..*" Cobro : energia/idle
+Reserva "1" --> "0..*" Cobro : NO_SHOW
+SesionCarga "1" --> "0..*" Cobro : ENERGIA/IDLE
 ```
 
-## Reglas clave
+## Como leer este diagrama
 
-- Sin doble reserva en franjas solapadas por cargador.
-- Sin check-in dentro de `gracia_minutos` -> `NO_SHOW` + cobro.
-- Si se libera tarde el cargador tras finalizar carga -> `IDLE`.
+- `Usuario` es el agregado raiz de identidad y estado de cuenta.
+- `Reserva` es el eje del flujo transaccional (confirmar, check-in, no-show, completar).
+- `SesionCarga` existe solo si hubo check-in valido y transicion a carga real.
+- `Cobro` se asocia por referencia polimorfica (`RESERVA` o `SESION`).
+
+## Reglas de negocio trazadas
+
+- No hay doble reserva por cargador con ventana solapada.
+- Check-in invalido o fuera de flujo no cambia estado de reserva.
+- No-show marca reserva, suma strike al usuario y genera cobro.
+- Finalizar sesion genera cobro de energia y puede generar idle fee.
+
+## Evidencia en codigo
+
+- `usuarios/models.py`
+- `reservas/models.py`
+- `operacion/models.py`
+- `pagos/models.py`
+- `tests/test_reserva_builder.py`
+- `tests/test_no_show.py`
+- `tests/test_sesion_carga.py`

@@ -1,25 +1,69 @@
-# Decisiones de Arquitectura
+# Decisiones de Arquitectura (ADR Resumido)
 
-## 1) Service Layer
+> Navegacion: [[Home]] | [[Patrones-Usados]] | [[Diagrama-Clases]] | [[Pruebas-y-Evidencias]]
 
-Se separa la logica de negocio de la capa web para cumplir SOLID y mantener vistas DRF minimalistas.
+## ADR-001: Service Layer para logica de negocio
 
-## 2) Apps por dominio
+- `Contexto`: las vistas DRF no deben concentrar reglas de estado ni transacciones.
+- `Decision`: mover orquestacion a `ReservaService`, `SesionCargaService` y `CobroService`.
+- `Impacto`: mayor testabilidad, menor duplicacion y mejor separacion por capas.
+- `Evidencia`:
+  - `reservas/application/reserva_service.py`
+  - `operacion/application/sesion_carga_service.py`
+  - `pagos/application/cobro_service.py`
+  - `api/views.py`
 
-Se eligio modular por contexto de negocio (`reservas`, `operacion`, `pagos`, `usuarios`) para reducir acoplamiento.
+## ADR-002: Modularizacion por dominio
 
-## 3) User custom
+- `Contexto`: el flujo de negocio cruza usuarios, reservas, operacion y pagos.
+- `Decision`: dividir en apps Django por bounded context (`usuarios`, `reservas`, `operacion`, `pagos`, `api`, `shared`).
+- `Impacto`: acoplamiento menor y ownership mas claro por modulo.
+- `Evidencia`:
+  - Estructura de carpetas en raiz del repositorio.
+  - Modelos y servicios agrupados por dominio.
 
-`usuarios.Usuario` extiende `AbstractUser` para incorporar `estado_cuenta` y `strikes_no_show` sin perfiles acoplados.
+## ADR-003: Builder para creacion de reservas validas
 
-## 4) Regla no-show programable
+- `Contexto`: la construccion de `Reserva` exige validaciones encadenadas.
+- `Decision`: encapsular precondiciones en `ReservaBuilder`.
+- `Impacto`: invariantes expresadas en un solo punto y creacion de reservas consistente.
+- `Evidencia`:
+  - `reservas/domain/reserva_builder.py`
+  - `tests/test_reserva_builder.py`
 
-Se implementa `manage.py procesar_no_show`, integrable con cron, evitando complejidad de infraestructura en esta fase.
+## ADR-004: Factory para pasarela de pago configurable
 
-## 5) Configuracion por settings
+- `Contexto`: se requiere alternar backend de pagos real/simulado por entorno.
+- `Decision`: usar `PaymentGatewayFactory` gobernado por `PAYMENT_BACKEND`.
+- `Impacto`: despliegue flexible y pruebas desacopladas de proveedores externos.
+- `Evidencia`:
+  - `pagos/infra/factory.py`
+  - `tests/test_payment_factory.py`
 
-Tarifas y politicas (`gracia`, `idle`, `penalidad`) son configurables por variables de entorno.
+## ADR-005: Regla no-show como comando operativo
 
-## 6) Persistencia
+- `Contexto`: marcar no-show depende de tiempo y ventana de gracia.
+- `Decision`: exponer proceso en `manage.py procesar_no_show` para ejecucion programada.
+- `Impacto`: operacion simple (cron/scheduler) sin agregar infraestructura de colas en esta fase.
+- `Evidencia`:
+  - `reservas/management/commands/procesar_no_show.py`
+  - `reservas/application/reserva_service.py`
+  - `tests/test_no_show.py`
 
-SQLite para iteracion local, con modelo portable a PostgreSQL.
+## ADR-006: Configuracion de tarifas y politicas via settings
+
+- `Contexto`: tarifas y politicas cambian por ambiente y ciclo de negocio.
+- `Decision`: parametrizar (`PENALIDAD_NO_SHOW`, `TARIFA_KWH`, `TARIFA_IDLE_POR_MINUTO`, `RESERVA_GRACIA_MINUTOS`, `UMBRAL_BLOQUEO_NO_SHOW`).
+- `Impacto`: ajustes operativos sin cambios de codigo.
+- `Evidencia`:
+  - `cargaya/settings.py`
+  - Uso en servicios y modelos (`reservas`, `operacion`, `usuarios`).
+
+## ADR-007: Persistencia local para iteracion rapida
+
+- `Contexto`: etapa inicial de desarrollo y validacion funcional.
+- `Decision`: usar SQLite local, manteniendo diseño portable a PostgreSQL.
+- `Impacto`: setup minimo para pruebas, con migraciones como contrato de evolucion.
+- `Evidencia`:
+  - Configuracion de DB en `cargaya/settings.py`
+  - Migraciones en cada app (`*/migrations/`).

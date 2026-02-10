@@ -38,3 +38,21 @@ python manage.py procesar_no_show
 
 - Local: `docs/wiki/`
 - GitHub Wiki: https://github.com/Mateoloperaortiz/ArquitecturaDeSofware/wiki
+
+## Publicacion automatizada de Wiki
+
+El script `scripts/publish_wiki.sh` sincroniza `docs/wiki/*.md` hacia la GitHub Wiki del repo.
+
+```bash
+# Previsualiza cambios (sin push)
+./scripts/publish_wiki.sh --dry-run
+
+# Publica cambios
+./scripts/publish_wiki.sh
+```
+
+Opciones utiles:
+
+- `--message "docs(wiki): ..."` para personalizar el commit.
+- `--repo OWNER/REPO` para forzar el repositorio destino.
+- `--delete-missing` para sync estricto (elimina `.md` remotos no presentes en `docs/wiki`).
