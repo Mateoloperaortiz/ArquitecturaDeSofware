@@ -27,6 +27,7 @@
       </p>
     </div>
     <nav class="hero-nav" aria-label="Secciones del panel">
+      <a href="#historial">Historial</a>
       <a href="#disponibilidad">Disponibilidad</a>
       <a href="#reserva">Crear Reserva</a>
       <a href="#acciones-reserva">Acciones Reserva</a>
@@ -38,6 +39,20 @@
   <p id="live-status" class="live-status" aria-live="polite">Panel listo para enviar solicitudes.</p>
 
   <main id="main-content" class="layout">
+    <section id="historial" class="card card-wide">
+      <h2>Historial De Solicitudes</h2>
+      <p class="history-help">
+        Este registro muestra cada llamada a la API con m&eacute;todo, ruta, c&oacute;digo HTTP y respuesta para sustentar el flujo extremo a extremo.
+      </p>
+      <div class="history-toolbar">
+        <p class="response-meta">Se conservan las 25 solicitudes m&aacute;s recientes.</p>
+        <button id="clear-history" type="button" class="secondary ghost">Limpiar Historial</button>
+      </div>
+      <ol id="request-history" class="request-history" aria-live="polite">
+        <li class="history-empty">Sin solicitudes registradas.</li>
+      </ol>
+    </section>
+
     <section id="disponibilidad" class="card">
       <h2>Consultar Disponibilidad</h2>
       <form id="form-disponibilidad" data-api-form data-method="GET" data-endpoint="/disponibilidad" data-output="out-disponibilidad" data-meta="meta-disponibilidad" novalidate autocomplete="off">

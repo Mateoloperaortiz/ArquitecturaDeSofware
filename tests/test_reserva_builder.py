@@ -7,7 +7,7 @@ from pagos.application.cobro_service import CobroService
 from pagos.infra.mock_pasarela import MockPasarelaPago
 from reservas.application.reserva_service import ReservaService
 from shared.domain.enums import EstadoReserva
-from shared.domain.exceptions import ValidationError
+from shared.domain.exceptions import ConflictError
 from usuarios.models import Usuario, Vehiculo
 from operacion.models import Cargador, Estacion
 
@@ -62,7 +62,7 @@ class ReservaBuilderTests(TestCase):
             ventana_fin=fin,
         )
 
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(ConflictError):
             self.service.crear_reserva(
                 usuario_id=self.usuario.id,
                 vehiculo_id=self.vehiculo.id,

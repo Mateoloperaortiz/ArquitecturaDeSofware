@@ -1,6 +1,6 @@
 # Patrones Usados
 
-> Navegacion: [[Home]] | [[Decisiones-Arquitectura]] | [[Diagrama-Clases]] | [[Pruebas-y-Evidencias]]
+> Navegacion: [[Home]] | [[Decisiones-Arquitectura]] | [[Diagrama-Clases]] | [[Diagrama-Secuencia]] | [[API-Gateway]] | [[Pruebas-y-Evidencias]]
 
 ## Caso 1: Procesamiento de Reservas
 
@@ -59,8 +59,17 @@ raise ValidationError(f"PAYMENT_BACKEND no soportado: {backend}")
 - `Snippet clave` (`operacion/application/sesion_carga_service.py`):
 
 ```python
-sesion.finalizar(kwh_consumidos, liberado_en=liberado_en)
-sesion.reserva.completar()
+if liberado_en is not None and liberado_en < fin:
+    raise ValidationError("La fecha de liberacion no puede ser anterior al fin de carga")
+
+sesion.fin_carga_real = fin
+sesion.liberado_en = liberado_en or fin
+sesion.kwh_consumidos = decimalize(kwh_consumidos)
+sesion.estado = EstadoSesion.FINALIZADA
+sesion.save(update_fields=["fin_carga_real", "liberado_en", "kwh_consumidos", "estado"])
+
+sesion.reserva.estado = EstadoReserva.COMPLETADA
+sesion.reserva.save(update_fields=["estado"])
 sesion.reserva.cargador.estado = EstadoCargador.DISPONIBLE
 sesion.reserva.cargador.save(update_fields=["estado"])
 

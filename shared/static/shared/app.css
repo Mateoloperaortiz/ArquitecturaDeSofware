@@ -216,6 +216,10 @@ a {
   animation: card-rise 0.45s ease forwards;
 }
 
+.card-wide {
+  grid-column: 1 / -1;
+}
+
 .card:nth-of-type(2) {
   animation-delay: 0.05s;
 }
@@ -339,6 +343,14 @@ button.secondary:hover {
   background: #e8f5f1;
 }
 
+button.ghost {
+  background: transparent;
+}
+
+button.ghost:hover {
+  background: #ecf4f2;
+}
+
 button.danger {
   background: var(--danger);
 }
@@ -359,6 +371,90 @@ button.danger:hover {
 
 .response-stack {
   margin-top: 0.2rem;
+}
+
+.history-help {
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.history-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.request-history {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 0.7rem;
+}
+
+.request-history li {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.7rem 0.75rem;
+  background: #fff;
+}
+
+.history-empty {
+  list-style: none;
+  margin-left: -1.2rem;
+  color: var(--muted);
+}
+
+.history-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  font-family: "IBM Plex Mono", "Courier New", monospace;
+  font-size: 0.8rem;
+}
+
+.history-line code {
+  font-family: inherit;
+  word-break: break-all;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.4rem;
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.status-badge[data-tone="success"] {
+  border-color: #6db69f;
+  color: #1f5a4e;
+  background: #e8f5f1;
+}
+
+.status-badge[data-tone="error"] {
+  border-color: #d48d88;
+  color: #7b2f2a;
+  background: #ffe9e7;
+}
+
+.history-body {
+  margin: 0.45rem 0 0;
+  border: 1px solid #2f4d57;
+  border-radius: 10px;
+  padding: 0.5rem 0.55rem;
+  background: #1d2a31;
+  color: #edf4f7;
+  font-family: "IBM Plex Mono", "Courier New", monospace;
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .response-meta {

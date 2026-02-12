@@ -5,6 +5,8 @@ from typing import Optional
 
 from pagos.infra.pasarela import PasarelaPago
 from pagos.models import Cobro
+from shared.domain.enums import EstadoCobro
+from shared.domain.exceptions import ConflictError
 from shared.utils.money import decimalize
 
 
@@ -41,17 +43,25 @@ class CobroService:
         transaccion_id = self._pasarela.autorizar(
             float(cobro.monto), f"{referencia_tipo}:{referencia_id}:{tipo}"
         )
-        cobro.marcar_autorizado(transaccion_id)
+        cobro.transaccion_id = transaccion_id
+        cobro.estado = EstadoCobro.AUTORIZADO
+        cobro.save(update_fields=["transaccion_id", "estado"])
         if capturar:
             self.capturar_cobro(cobro)
         return cobro
 
     def capturar_cobro(self, cobro: Cobro) -> Cobro:
+        if cobro.estado != EstadoCobro.AUTORIZADO:
+            raise ConflictError("Solo un cobro autorizado puede capturarse")
         self._pasarela.capturar(cobro.transaccion_id)
-        cobro.capturar()
+        cobro.estado = EstadoCobro.CAPTURADO
+        cobro.save(update_fields=["estado"])
         return cobro
 
     def reembolsar_cobro(self, cobro: Cobro) -> Cobro:
+        if cobro.estado != EstadoCobro.CAPTURADO:
+            raise ConflictError("Solo un cobro capturado puede reembolsarse")
         self._pasarela.reembolsar(cobro.transaccion_id)
-        cobro.reembolsar()
+        cobro.estado = EstadoCobro.REEMBOLSADO
+        cobro.save(update_fields=["estado"])
         return cobro

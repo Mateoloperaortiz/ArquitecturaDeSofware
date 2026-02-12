@@ -11,8 +11,8 @@ from django.utils import timezone
 from operacion.models import SesionCarga
 from pagos.application.cobro_service import CobroService
 from reservas.models import Reserva
-from shared.domain.enums import EstadoCargador, EstadoReserva, TipoCobro, TipoReferencia
-from shared.domain.exceptions import NotFoundError, ValidationError
+from shared.domain.enums import EstadoCargador, EstadoReserva, EstadoSesion, TipoCobro, TipoReferencia
+from shared.domain.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.utils.money import decimalize
 
 
@@ -24,9 +24,9 @@ class SesionCargaService:
     def iniciar_sesion(self, reserva_id: int) -> SesionCarga:
         reserva = self._get_reserva(reserva_id)
         if reserva.estado != EstadoReserva.CHECKED_IN:
-            raise ValidationError("La reserva debe estar en checked-in para iniciar sesion")
+            raise ConflictError("La reserva debe estar en checked-in para iniciar sesion")
         if hasattr(reserva, "sesion_carga"):
-            raise ValidationError("La reserva ya tiene una sesion asociada")
+            raise ConflictError("La reserva ya tiene una sesion asociada")
         reserva.cargador.estado = EstadoCargador.OCUPADO
         reserva.cargador.save(update_fields=["estado"])
         return SesionCarga.objects.create(reserva=reserva, inicio_real=timezone.now())
@@ -39,8 +39,22 @@ class SesionCargaService:
         liberado_en: Optional[datetime] = None,
     ) -> tuple[SesionCarga, list]:
         sesion = self._get_sesion(sesion_id)
-        sesion.finalizar(kwh_consumidos, liberado_en=liberado_en)
-        sesion.reserva.completar()
+        if sesion.estado != EstadoSesion.INICIADA:
+            raise ConflictError("Solo una sesion iniciada puede finalizarse")
+        fin = timezone.now()
+        if liberado_en is not None and liberado_en < fin:
+            raise ValidationError("La fecha de liberacion no puede ser anterior al fin de carga")
+        sesion.fin_carga_real = fin
+        sesion.liberado_en = liberado_en or fin
+        sesion.kwh_consumidos = decimalize(kwh_consumidos)
+        sesion.estado = EstadoSesion.FINALIZADA
+        sesion.save(update_fields=["fin_carga_real", "liberado_en", "kwh_consumidos", "estado"])
+
+        if sesion.reserva.estado != EstadoReserva.CHECKED_IN:
+            raise ConflictError("Solo reservas checked-in pueden completarse")
+        sesion.reserva.estado = EstadoReserva.COMPLETADA
+        sesion.reserva.save(update_fields=["estado"])
+
         sesion.reserva.cargador.estado = EstadoCargador.DISPONIBLE
         sesion.reserva.cargador.save(update_fields=["estado"])
 

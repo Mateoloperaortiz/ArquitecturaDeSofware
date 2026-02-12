@@ -7,6 +7,9 @@
 
   const liveStatus = document.getElementById("live-status");
   const forms = Array.from(document.querySelectorAll("[data-api-form]"));
+  const requestHistory = document.getElementById("request-history");
+  const clearHistoryButton = document.getElementById("clear-history");
+  const maxHistoryEntries = 25;
 
   const toIsoDateTime = (value) => {
     if (!value) {
@@ -39,6 +42,64 @@
       return;
     }
     liveStatus.dataset.tone = tone;
+  };
+
+  const formatPayload = (payload) => {
+    if (typeof payload === "string") {
+      return payload;
+    }
+    return JSON.stringify(payload, null, 2);
+  };
+
+  const appendHistoryEntry = ({ method, url, status, payload, ok }) => {
+    if (!requestHistory) {
+      return;
+    }
+
+    const emptyState = requestHistory.querySelector(".history-empty");
+    if (emptyState) {
+      emptyState.remove();
+    }
+
+    const item = document.createElement("li");
+    const line = document.createElement("p");
+    line.className = "history-line";
+
+    const statusBadge = document.createElement("span");
+    statusBadge.className = "status-badge";
+    statusBadge.dataset.tone = ok ? "success" : "error";
+    statusBadge.textContent = status ? `HTTP ${status}` : "HTTP ?";
+
+    const methodTag = document.createElement("strong");
+    methodTag.textContent = method;
+
+    const routeTag = document.createElement("code");
+    routeTag.textContent = url;
+
+    const timestamp = document.createElement("span");
+    timestamp.textContent = timestampFormatter.format(new Date());
+
+    line.append(statusBadge, methodTag, routeTag, timestamp);
+    item.appendChild(line);
+
+    const body = document.createElement("pre");
+    body.className = "history-body";
+    body.textContent = formatPayload(payload);
+    item.appendChild(body);
+
+    requestHistory.prepend(item);
+
+    while (requestHistory.children.length > maxHistoryEntries) {
+      requestHistory.removeChild(requestHistory.lastElementChild);
+    }
+  };
+
+  const clearHistory = () => {
+    if (!requestHistory) {
+      return;
+    }
+    requestHistory.innerHTML = '<li class="history-empty">Sin solicitudes registradas.</li>';
+    setLiveStatus("Historial limpiado.", "neutral");
   };
 
   const wireErrorAccessibility = () => {
@@ -196,18 +257,19 @@
     button.textContent = button.dataset.originalLabel || button.textContent;
   };
 
-  const renderOutput = (form, payload) => {
+  const renderOutput = (form, payload, context = {}) => {
     const outputId = form.dataset.output;
     const metaId = form.dataset.meta;
     const outputElement = outputId ? document.getElementById(outputId) : null;
     const metaElement = metaId ? document.getElementById(metaId) : null;
 
     if (metaElement) {
-      metaElement.textContent = `Actualizado ${timestampFormatter.format(new Date())}`;
+      const statusText = context.status ? `HTTP ${context.status}` : "HTTP -";
+      metaElement.textContent = `${statusText} | Actualizado ${timestampFormatter.format(new Date())}`;
     }
 
     if (outputElement) {
-      outputElement.textContent = JSON.stringify(payload, null, 2);
+      outputElement.textContent = formatPayload(payload);
     }
   };
 
@@ -271,10 +333,20 @@
       const detail =
         (isJson && (responsePayload.error || responsePayload.detail)) ||
         (typeof responsePayload === "string" ? responsePayload : `Error HTTP ${response.status}`);
-      throw new Error(detail || `Error HTTP ${response.status}`);
+      const error = new Error(detail || `Error HTTP ${response.status}`);
+      error.status = response.status;
+      error.payload = responsePayload;
+      error.requestUrl = requestUrl;
+      error.method = method;
+      throw error;
     }
 
-    return responsePayload;
+    return {
+      status: response.status,
+      payload: responsePayload,
+      requestUrl,
+      method,
+    };
   };
 
   const initializeDateTimeDefaults = () => {
@@ -324,6 +396,13 @@
     });
   };
 
+  const bindHistoryActions = () => {
+    if (!clearHistoryButton) {
+      return;
+    }
+    clearHistoryButton.addEventListener("click", clearHistory);
+  };
+
   const bindFormSubmissions = () => {
     forms.forEach((form) => {
       form.addEventListener("submit", async (event) => {
@@ -346,7 +425,7 @@
           endpoint = buildEndpoint(endpointTemplate, payload);
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : "No se pudo construir la ruta.";
-          renderOutput(form, { error: errorMessage });
+          renderOutput(form, { error: errorMessage }, { status: null });
           setLiveStatus(errorMessage, "error");
           return;
         }
@@ -355,15 +434,38 @@
         setLiveStatus("Enviando solicitud…");
 
         try {
-          const responsePayload = await requestJson(method, endpoint, payload);
-          renderOutput(form, responsePayload);
-          syncFlowFields(form, responsePayload);
+          const result = await requestJson(method, endpoint, payload);
+          renderOutput(form, result.payload, { status: result.status });
+          appendHistoryEntry({
+            method: result.method,
+            url: result.requestUrl,
+            status: result.status,
+            payload: result.payload,
+            ok: true,
+          });
+          syncFlowFields(form, result.payload);
           form.dataset.dirty = "false";
-          setLiveStatus("Solicitud completada correctamente.", "success");
+          setLiveStatus(`Solicitud completada correctamente (HTTP ${result.status}).`, "success");
         } catch (error) {
+          const status = error instanceof Error ? error.status : null;
           const errorMessage = error instanceof Error ? error.message : "No fue posible completar la solicitud.";
-          renderOutput(form, { error: errorMessage });
-          setLiveStatus(errorMessage, "error");
+          const errorPayload =
+            error instanceof Error && error.payload !== undefined
+              ? error.payload
+              : { error: errorMessage };
+          renderOutput(form, errorPayload, { status });
+          appendHistoryEntry({
+            method,
+            url: error instanceof Error && error.requestUrl ? error.requestUrl : `/api/v1${endpoint}`,
+            status,
+            payload: errorPayload,
+            ok: false,
+          });
+          if (status) {
+            setLiveStatus(`${errorMessage} (HTTP ${status}).`, "error");
+          } else {
+            setLiveStatus(errorMessage, "error");
+          }
         } finally {
           setPendingState(form, false);
         }
@@ -374,5 +476,6 @@
   initializeDateTimeDefaults();
   wireErrorAccessibility();
   registerDirtyTracking();
+  bindHistoryActions();
   bindFormSubmissions();
 })();

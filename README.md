@@ -34,6 +34,12 @@ python manage.py runserver
 python manage.py procesar_no_show
 ```
 
+## Comando de datos demo
+
+```bash
+python manage.py seed_demo_data
+```
+
 ## Documentacion para Wiki
 
 - Local: `docs/wiki/`

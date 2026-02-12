@@ -11,3 +11,7 @@ class NotFoundError(DomainError):
 
 class ValidationError(DomainError):
     """Datos invalidos para una operacion."""
+
+
+class ConflictError(DomainError):
+    """Conflicto de estado o recurso duplicado."""

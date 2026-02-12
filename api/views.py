@@ -15,11 +15,17 @@ from api.serializers import (
     ReservaCreateSerializer,
     ReservaSerializer,
 )
-from shared.domain.exceptions import DomainError
+from shared.domain.exceptions import ConflictError, DomainError, NotFoundError
 
 
-def _error_response(exc: Exception) -> Response:
-    return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+def _error_response(exc: DomainError) -> Response:
+    if isinstance(exc, NotFoundError):
+        code = status.HTTP_404_NOT_FOUND
+    elif isinstance(exc, ConflictError):
+        code = status.HTTP_409_CONFLICT
+    else:
+        code = status.HTTP_400_BAD_REQUEST
+    return Response({"error": str(exc)}, status=code)
 
 
 class DisponibilidadView(APIView):

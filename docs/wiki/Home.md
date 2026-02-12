@@ -15,6 +15,8 @@ Nucleo transaccional para gestionar reservas y sesiones de carga EV con foco en:
 - [[Decisiones-Arquitectura]]
 - [[Patrones-Usados]]
 - [[Diagrama-Clases]]
+- [[Diagrama-Secuencia]]
+- [[API-Gateway]]
 - [[Pruebas-y-Evidencias]]
 
 ## Estructura sugerida por modulo (segun ejemplo)

@@ -25,3 +25,5 @@ venv/
 htmlcov/
 
 /scripts
+/.agents
+

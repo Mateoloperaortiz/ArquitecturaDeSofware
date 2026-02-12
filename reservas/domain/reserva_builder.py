@@ -6,9 +6,10 @@ from typing import Optional
 from django.conf import settings
 from django.utils import timezone
 
+from operacion.domain.horario import estacion_esta_abierta
 from reservas.models import Reserva
-from shared.domain.enums import EstadoReserva
-from shared.domain.exceptions import ValidationError
+from shared.domain.enums import EstadoCuenta, EstadoReserva
+from shared.domain.exceptions import ConflictError, ValidationError
 
 
 class ReservaBuilder:
@@ -54,7 +55,10 @@ class ReservaBuilder:
             raise ValidationError("La reserva debe iniciar en el futuro")
 
     def _validar_usuario_habilitado(self) -> None:
-        if not self._usuario.puede_reservar():
+        if (
+            self._usuario.estado_cuenta != EstadoCuenta.ACTIVA
+            or self._usuario.strikes_no_show >= settings.UMBRAL_BLOQUEO_NO_SHOW
+        ):
             raise ValidationError("El usuario no puede reservar por estado o no-show")
 
     def _validar_vehiculo_usuario(self) -> None:
@@ -64,9 +68,9 @@ class ReservaBuilder:
     def _validar_estacion_y_conector(self) -> None:
         if self._inicio is None:
             raise ValidationError("La ventana de inicio es obligatoria")
-        if not self._cargador.estacion.esta_abierta(self._inicio):
+        if not estacion_esta_abierta(self._cargador.estacion.horario, self._cargador.estacion.activa, self._inicio):
             raise ValidationError("La estacion no estara abierta en esa franja")
-        if not self._vehiculo.es_compatible(self._cargador.tipos_conector):
+        if self._vehiculo.tipo_conector not in self._cargador.tipos_conector:
             raise ValidationError("El vehiculo no es compatible con el cargador")
 
     def _validar_solapamiento(self) -> None:
@@ -84,7 +88,7 @@ class ReservaBuilder:
             ventana_fin__gt=self._inicio,
         ).exists()
         if solapa:
-            raise ValidationError("El cargador ya tiene una reserva en esa franja")
+            raise ConflictError("El cargador ya tiene una reserva en esa franja")
 
     def build(self) -> Reserva:
         self._validar_campos_requeridos()

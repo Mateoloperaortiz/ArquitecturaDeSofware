@@ -1,6 +1,6 @@
 # Diagrama de Clases (Mermaid)
 
-> Navegacion: [[Home]] | [[Decisiones-Arquitectura]] | [[Patrones-Usados]] | [[Pruebas-y-Evidencias]]
+> Navegacion: [[Home]] | [[Decisiones-Arquitectura]] | [[Patrones-Usados]] | [[Diagrama-Secuencia]] | [[API-Gateway]] | [[Pruebas-y-Evidencias]]
 
 ## Vista principal del dominio
 
@@ -14,8 +14,6 @@ class Usuario {
   +email
   +estado_cuenta
   +strikes_no_show
-  +puede_reservar()
-  +registrar_no_show()
 }
 
 class Vehiculo {
@@ -23,7 +21,6 @@ class Vehiculo {
   +placa
   +tipo_conector
   +capacidad_kwh
-  +es_compatible()
 }
 
 class Estacion {
@@ -33,7 +30,6 @@ class Estacion {
   +horario
   +operador
   +activa
-  +esta_abierta()
 }
 
 class Cargador {
@@ -41,8 +37,6 @@ class Cargador {
   +potencia_kw
   +tipos_conector
   +estado
-  +verificar_disponibilidad()
-  +marcar_fuera_servicio()
 }
 
 class Reserva {
@@ -52,11 +46,6 @@ class Reserva {
   +gracia_minutos
   +estado
   +token_check_in
-  +confirmar()
-  +cancelar()
-  +registrar_check_in()
-  +marcar_no_show()
-  +completar()
 }
 
 class SesionCarga {
@@ -66,8 +55,6 @@ class SesionCarga {
   +liberado_en
   +kwh_consumidos
   +estado
-  +iniciar()
-  +finalizar()
 }
 
 class Cobro {
@@ -77,9 +64,35 @@ class Cobro {
   +tipo
   +monto
   +estado
-  +marcar_autorizado()
-  +capturar()
-  +reembolsar()
+}
+
+class ReservaBuilder {
+  +con_usuario()
+  +con_vehiculo()
+  +con_cargador()
+  +con_ventana()
+  +con_gracia()
+  +build()
+}
+
+class ReservaService {
+  +disponibilidad()
+  +crear_reserva()
+  +confirmar_reserva()
+  +registrar_check_in()
+  +cancelar_reserva()
+  +marcar_no_show_vencidas()
+}
+
+class SesionCargaService {
+  +iniciar_sesion()
+  +finalizar_sesion()
+}
+
+class CobroService {
+  +generar_cobro()
+  +capturar_cobro()
+  +reembolsar_cobro()
 }
 
 Usuario "1" --> "0..*" Vehiculo : registra
@@ -89,13 +102,26 @@ Cargador "1" --> "0..*" Reserva : recibe
 Reserva "1" --> "0..1" SesionCarga : genera
 Reserva "1" --> "0..*" Cobro : NO_SHOW
 SesionCarga "1" --> "0..*" Cobro : ENERGIA/IDLE
+ReservaService ..> ReservaBuilder : usa
+ReservaService ..> Reserva : persiste/transiciona
+SesionCargaService ..> SesionCarga : persiste/transiciona
+SesionCargaService ..> CobroService : compone
 ```
+
+## Avance implementado vs roadmap total
+
+- Clases implementadas en esta entrega (7):
+  - `Usuario`, `Vehiculo`, `Estacion`, `Cargador`, `Reserva`, `SesionCarga`, `Cobro`
+- Clases pendientes para siguiente fase (5):
+  - `MantenimientoCargador`, `TarifaDinamica`, `Factura`, `Reembolso`, `Notificacion`
+- Avance consolidado del modelo:
+  - **7 / 12 = 58.3%**
 
 ## Como leer este diagrama
 
-- `Usuario` es el agregado raiz de identidad y estado de cuenta.
-- `Reserva` es el eje del flujo transaccional (confirmar, check-in, no-show, completar).
-- `SesionCarga` existe solo si hubo check-in valido y transicion a carga real.
+- Las entidades Django (`models.py`) modelan estado y relaciones persistidas.
+- Las reglas de negocio y transiciones viven en `Service Layer` y `ReservaBuilder`.
+- `Reserva` es el eje del flujo transaccional (crear, confirmar, check-in, cancelar/no-show/completar).
 - `Cobro` se asocia por referencia polimorfica (`RESERVA` o `SESION`).
 
 ## Reglas de negocio trazadas
@@ -111,6 +137,10 @@ SesionCarga "1" --> "0..*" Cobro : ENERGIA/IDLE
 - `reservas/models.py`
 - `operacion/models.py`
 - `pagos/models.py`
+- `reservas/domain/reserva_builder.py`
+- `reservas/application/reserva_service.py`
+- `operacion/application/sesion_carga_service.py`
+- `pagos/application/cobro_service.py`
 - `tests/test_reserva_builder.py`
 - `tests/test_no_show.py`
 - `tests/test_sesion_carga.py`

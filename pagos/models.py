@@ -3,7 +3,6 @@
 from django.db import models
 
 from shared.domain.enums import EstadoCobro, TipoCobro, TipoReferencia
-from shared.domain.exceptions import ValidationError
 
 
 class Cobro(models.Model):
@@ -24,27 +23,6 @@ class Cobro(models.Model):
             models.Index(fields=["referencia_tipo", "referencia_id"]),
             models.Index(fields=["tipo"]),
         ]
-
-    def marcar_autorizado(self, transaccion_id: str) -> None:
-        self.transaccion_id = transaccion_id
-        self.estado = EstadoCobro.AUTORIZADO
-        self.save(update_fields=["transaccion_id", "estado"])
-
-    def capturar(self) -> None:
-        if self.estado != EstadoCobro.AUTORIZADO:
-            raise ValidationError("Solo un cobro autorizado puede capturarse")
-        self.estado = EstadoCobro.CAPTURADO
-        self.save(update_fields=["estado"])
-
-    def reembolsar(self) -> None:
-        if self.estado != EstadoCobro.CAPTURADO:
-            raise ValidationError("Solo un cobro capturado puede reembolsarse")
-        self.estado = EstadoCobro.REEMBOLSADO
-        self.save(update_fields=["estado"])
-
-    def marcar_fallido(self) -> None:
-        self.estado = EstadoCobro.FALLIDO
-        self.save(update_fields=["estado"])
 
     def __str__(self) -> str:
         return f"Cobro {self.pk} - {self.tipo} - {self.estado}"
