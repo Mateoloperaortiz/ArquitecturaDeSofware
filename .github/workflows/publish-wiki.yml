@@ -1,0 +1,47 @@
+name: Publish Wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/wiki/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-wiki:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync docs/wiki to GitHub Wiki
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+          WIKI_URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.wiki.git"
+
+          TMP=$(mktemp -d)
+          git clone "${WIKI_URL}" "${TMP}/wiki" 2>/dev/null || {
+            git init "${TMP}/wiki"
+            git -C "${TMP}/wiki" remote add origin "${WIKI_URL}"
+          }
+
+          cp docs/wiki/*.md "${TMP}/wiki/"
+
+          cd "${TMP}/wiki"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No hay cambios en la wiki."
+            exit 0
+          fi
+
+          git commit -m "docs(wiki): sync from docs/wiki ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+          git push origin HEAD
+          echo "Wiki publicada: https://github.com/${REPO}/wiki"
