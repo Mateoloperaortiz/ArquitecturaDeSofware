@@ -6,10 +6,30 @@
   });
 
   const liveStatus = document.getElementById("live-status");
+  const toastElement = document.getElementById("toast");
   const forms = Array.from(document.querySelectorAll("[data-api-form]"));
   const requestHistory = document.getElementById("request-history");
   const clearHistoryButton = document.getElementById("clear-history");
   const maxHistoryEntries = 25;
+
+  let toastTimer = null;
+
+  /* ── Toast Notifications ─────────────────────────────── */
+
+  const showToast = (message, tone = "success") => {
+    if (!toastElement) {
+      return;
+    }
+    clearTimeout(toastTimer);
+    toastElement.textContent = message;
+    toastElement.dataset.tone = tone;
+    toastElement.classList.add("visible");
+    toastTimer = setTimeout(() => {
+      toastElement.classList.remove("visible");
+    }, 3500);
+  };
+
+  /* ── Utility ─────────────────────────────────────────── */
 
   const toIsoDateTime = (value) => {
     if (!value) {
@@ -32,6 +52,8 @@
     return `${year}-${month}-${day}T${hour}:${minutes}`;
   };
 
+  /* ── Status ──────────────────────────────────────────── */
+
   const setLiveStatus = (message, tone = "neutral") => {
     if (!liveStatus) {
       return;
@@ -44,12 +66,16 @@
     liveStatus.dataset.tone = tone;
   };
 
+  /* ── Formatting ──────────────────────────────────────── */
+
   const formatPayload = (payload) => {
     if (typeof payload === "string") {
       return payload;
     }
     return JSON.stringify(payload, null, 2);
   };
+
+  /* ── Request History ─────────────────────────────────── */
 
   const appendHistoryEntry = ({ method, url, status, payload, ok }) => {
     if (!requestHistory) {
@@ -100,7 +126,10 @@
     }
     requestHistory.innerHTML = '<li class="history-empty">Sin solicitudes registradas.</li>';
     setLiveStatus("Historial limpiado.", "neutral");
+    showToast("Historial limpiado", "success");
   };
+
+  /* ── Accessibility ───────────────────────────────────── */
 
   const wireErrorAccessibility = () => {
     const fields = Array.from(document.querySelectorAll("input[id], select[id], textarea[id]"));
@@ -115,6 +144,8 @@
       field.setAttribute("aria-describedby", errorId);
     });
   };
+
+  /* ── Field Validation ────────────────────────────────── */
 
   const findErrorElement = (input) => document.getElementById(`${input.id}-error`);
 
@@ -191,6 +222,8 @@
     return true;
   };
 
+  /* ── Payload Construction ────────────────────────────── */
+
   const parseFieldValue = (field) => {
     const rawValue = field.value.trim();
     if (!rawValue) {
@@ -239,6 +272,8 @@
       return encodeURIComponent(String(value));
     });
 
+  /* ── UI States ───────────────────────────────────────── */
+
   const setPendingState = (form, pending) => {
     const button = form.querySelector('button[type="submit"]');
     if (!button) {
@@ -273,6 +308,8 @@
     }
   };
 
+  /* ── Flow Sync ───────────────────────────────────────── */
+
   const setFieldValue = (fieldId, value) => {
     if (value === undefined || value === null || value === "") {
       return;
@@ -300,6 +337,8 @@
       setFieldValue("finalizar-sesion-id", responsePayload.id);
     }
   };
+
+  /* ── API Client ──────────────────────────────────────── */
 
   const requestJson = async (method, endpoint, payload) => {
     const requestOptions = {
@@ -348,6 +387,8 @@
       method,
     };
   };
+
+  /* ── Initialization ──────────────────────────────────── */
 
   const initializeDateTimeDefaults = () => {
     const now = new Date();
@@ -427,6 +468,7 @@
           const errorMessage = error instanceof Error ? error.message : "No se pudo construir la ruta.";
           renderOutput(form, { error: errorMessage }, { status: null });
           setLiveStatus(errorMessage, "error");
+          showToast(errorMessage, "error");
           return;
         }
 
@@ -446,6 +488,7 @@
           syncFlowFields(form, result.payload);
           form.dataset.dirty = "false";
           setLiveStatus(`Solicitud completada correctamente (HTTP ${result.status}).`, "success");
+          showToast(`HTTP ${result.status} — Solicitud exitosa`, "success");
         } catch (error) {
           const status = error instanceof Error ? error.status : null;
           const errorMessage = error instanceof Error ? error.message : "No fue posible completar la solicitud.";
@@ -463,8 +506,10 @@
           });
           if (status) {
             setLiveStatus(`${errorMessage} (HTTP ${status}).`, "error");
+            showToast(`HTTP ${status} — ${errorMessage}`, "error");
           } else {
             setLiveStatus(errorMessage, "error");
+            showToast(errorMessage, "error");
           }
         } finally {
           setPendingState(form, false);
@@ -472,6 +517,8 @@
       });
     });
   };
+
+  /* ── Boot ────────────────────────────────────────────── */
 
   initializeDateTimeDefaults();
   wireErrorAccessibility();

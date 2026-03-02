@@ -4,11 +4,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f3f1e7">
-  <title>Panel CargaYA</title>
+  <meta name="theme-color" content="#0b0e11">
+  <title>CargaYA — Panel Operativo</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'shared/app.css' %}">
   <script src="{% static 'shared/app.js' %}" defer></script>
 </head>
@@ -38,23 +38,34 @@
 
   <p id="live-status" class="live-status" aria-live="polite">Panel listo para enviar solicitudes.</p>
 
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
   <main id="main-content" class="layout">
+
+    <!-- ═══ Historial ═══ -->
     <section id="historial" class="card card-wide">
-      <h2>Historial De Solicitudes</h2>
-      <p class="history-help">
-        Este registro muestra cada llamada a la API con m&eacute;todo, ruta, c&oacute;digo HTTP y respuesta para sustentar el flujo extremo a extremo.
+      <div class="section-header">
+        <span class="step-badge">H</span>
+        <h2>Historial De Solicitudes</h2>
+      </div>
+      <p class="section-desc">
+        Registro de cada llamada a la API con m&eacute;todo, ruta, c&oacute;digo HTTP y respuesta para sustentar el flujo extremo a extremo.
       </p>
       <div class="history-toolbar">
         <p class="response-meta">Se conservan las 25 solicitudes m&aacute;s recientes.</p>
-        <button id="clear-history" type="button" class="secondary ghost">Limpiar Historial</button>
+        <button id="clear-history" type="button" class="ghost">Limpiar Historial</button>
       </div>
       <ol id="request-history" class="request-history" aria-live="polite">
         <li class="history-empty">Sin solicitudes registradas.</li>
       </ol>
     </section>
 
+    <!-- ═══ 1. Disponibilidad ═══ -->
     <section id="disponibilidad" class="card">
-      <h2>Consultar Disponibilidad</h2>
+      <div class="section-header">
+        <span class="step-badge">1</span>
+        <h2>Consultar Disponibilidad</h2>
+      </div>
       <form id="form-disponibilidad" data-api-form data-method="GET" data-endpoint="/disponibilidad" data-output="out-disponibilidad" data-meta="meta-disponibilidad" novalidate autocomplete="off">
         <div class="field-row">
           <div class="field">
@@ -71,12 +82,12 @@
         <div class="field-row">
           <div class="field">
             <label for="disp-estacion">Estaci&oacute;n ID</label>
-            <input id="disp-estacion" name="estacion_id" type="number" inputmode="numeric" min="1" data-cast="int" autocomplete="off" placeholder="Ejemplo: 1…">
+            <input id="disp-estacion" name="estacion_id" type="number" inputmode="numeric" min="1" data-cast="int" autocomplete="off" placeholder="Ej: 1">
             <p id="disp-estacion-error" class="field-error"></p>
           </div>
           <div class="field">
             <label for="disp-conector">Tipo De Conector</label>
-            <input id="disp-conector" name="tipo_conector" type="text" data-cast="text" autocomplete="off" placeholder="Ejemplo: CCS2…">
+            <input id="disp-conector" name="tipo_conector" type="text" data-cast="text" autocomplete="off" placeholder="Ej: CCS2">
             <p id="disp-conector-error" class="field-error"></p>
           </div>
         </div>
@@ -88,30 +99,34 @@
       </div>
     </section>
 
+    <!-- ═══ 2. Crear Reserva ═══ -->
     <section id="reserva" class="card">
-      <h2>Crear Reserva</h2>
+      <div class="section-header">
+        <span class="step-badge">2</span>
+        <h2>Crear Reserva</h2>
+      </div>
       <form id="form-reserva" data-api-form data-method="POST" data-endpoint="/reservas" data-output="out-reserva" data-meta="meta-reserva" novalidate autocomplete="off">
         <div class="field-row">
           <div class="field">
             <label for="reserva-usuario-id">Usuario ID</label>
-            <input id="reserva-usuario-id" name="usuario_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ejemplo: 1…">
+            <input id="reserva-usuario-id" name="usuario_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ej: 1">
             <p id="reserva-usuario-id-error" class="field-error"></p>
           </div>
           <div class="field">
             <label for="reserva-vehiculo-id">Veh&iacute;culo ID</label>
-            <input id="reserva-vehiculo-id" name="vehiculo_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ejemplo: 1…">
+            <input id="reserva-vehiculo-id" name="vehiculo_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ej: 1">
             <p id="reserva-vehiculo-id-error" class="field-error"></p>
           </div>
         </div>
         <div class="field-row">
           <div class="field">
             <label for="reserva-cargador-id">Cargador ID</label>
-            <input id="reserva-cargador-id" name="cargador_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ejemplo: 1…">
+            <input id="reserva-cargador-id" name="cargador_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ej: 1">
             <p id="reserva-cargador-id-error" class="field-error"></p>
           </div>
           <div class="field">
             <label for="reserva-gracia">Gracia En Minutos</label>
-            <input id="reserva-gracia" name="gracia_minutos" type="number" inputmode="numeric" min="1" data-cast="int" autocomplete="off" placeholder="Ejemplo: 10…">
+            <input id="reserva-gracia" name="gracia_minutos" type="number" inputmode="numeric" min="1" data-cast="int" autocomplete="off" placeholder="Ej: 10">
             <p id="reserva-gracia-error" class="field-error"></p>
           </div>
         </div>
@@ -135,40 +150,52 @@
       </div>
     </section>
 
+    <!-- ═══ 3. Acciones De Reserva ═══ -->
     <section id="acciones-reserva" class="card">
-      <h2>Acciones De Reserva</h2>
+      <div class="section-header">
+        <span class="step-badge">3</span>
+        <h2>Acciones De Reserva</h2>
+      </div>
+
+      <p class="sub-form-label">Confirmar</p>
       <form id="form-confirmar-reserva" data-api-form data-method="POST" data-endpoint="/reservas/{reserva_id}/confirmar" data-output="out-confirmar" data-meta="meta-confirmar" novalidate autocomplete="off">
         <div class="field">
           <label for="confirmar-reserva-id">Reserva ID</label>
-          <input id="confirmar-reserva-id" name="reserva_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ejemplo: 1…">
+          <input id="confirmar-reserva-id" name="reserva_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ej: 1">
           <p id="confirmar-reserva-id-error" class="field-error"></p>
         </div>
-        <button class="secondary" type="submit" data-loading-label="Confirmando Reserva…">Confirmar Reserva</button>
+        <button class="secondary" type="submit" data-loading-label="Confirmando…">Confirmar Reserva</button>
       </form>
 
+      <hr class="form-divider">
+
+      <p class="sub-form-label">Check-In</p>
       <form id="form-checkin-reserva" data-api-form data-method="POST" data-endpoint="/reservas/{reserva_id}/check-in" data-output="out-checkin" data-meta="meta-checkin" novalidate autocomplete="off">
         <div class="field-row">
           <div class="field">
             <label for="checkin-reserva-id">Reserva ID</label>
-            <input id="checkin-reserva-id" name="reserva_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ejemplo: 1…">
+            <input id="checkin-reserva-id" name="reserva_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ej: 1">
             <p id="checkin-reserva-id-error" class="field-error"></p>
           </div>
           <div class="field">
             <label for="checkin-token">Token De Check-In</label>
-            <input id="checkin-token" name="token_check_in" type="text" data-cast="text" required autocomplete="off" spellcheck="false" placeholder="Ejemplo: a1b2c3d4…">
+            <input id="checkin-token" name="token_check_in" type="text" data-cast="text" required autocomplete="off" spellcheck="false" placeholder="Ej: a1b2c3d4">
             <p id="checkin-token-error" class="field-error"></p>
           </div>
         </div>
-        <button class="secondary" type="submit" data-loading-label="Registrando Check-In…">Registrar Check-In</button>
+        <button class="secondary" type="submit" data-loading-label="Registrando…">Registrar Check-In</button>
       </form>
 
+      <hr class="form-divider">
+
+      <p class="sub-form-label">Cancelar</p>
       <form id="form-cancelar-reserva" data-api-form data-method="POST" data-endpoint="/reservas/{reserva_id}/cancelar" data-output="out-cancelar" data-meta="meta-cancelar" data-confirm="Vas a cancelar esta reserva. &iquest;Quieres continuar?" novalidate autocomplete="off">
         <div class="field">
           <label for="cancelar-reserva-id">Reserva ID</label>
-          <input id="cancelar-reserva-id" name="reserva_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ejemplo: 1…">
+          <input id="cancelar-reserva-id" name="reserva_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ej: 1">
           <p id="cancelar-reserva-id-error" class="field-error"></p>
         </div>
-        <button class="danger" type="submit" data-loading-label="Cancelando Reserva…">Cancelar Reserva</button>
+        <button class="danger" type="submit" data-loading-label="Cancelando…">Cancelar Reserva</button>
       </form>
 
       <div class="response response-stack">
@@ -181,27 +208,36 @@
       </div>
     </section>
 
+    <!-- ═══ 4. Sesión ═══ -->
     <section id="sesion" class="card">
-      <h2>Operar Sesi&oacute;n</h2>
+      <div class="section-header">
+        <span class="step-badge">4</span>
+        <h2>Operar Sesi&oacute;n</h2>
+      </div>
+
+      <p class="sub-form-label">Iniciar</p>
       <form id="form-iniciar-sesion" data-api-form data-method="POST" data-endpoint="/sesiones/iniciar" data-output="out-iniciar" data-meta="meta-iniciar" novalidate autocomplete="off">
         <div class="field">
           <label for="iniciar-reserva-id">Reserva ID</label>
-          <input id="iniciar-reserva-id" name="reserva_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ejemplo: 1…">
+          <input id="iniciar-reserva-id" name="reserva_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ej: 1">
           <p id="iniciar-reserva-id-error" class="field-error"></p>
         </div>
-        <button class="secondary" type="submit" data-loading-label="Iniciando Sesi&oacute;n…">Iniciar Sesi&oacute;n</button>
+        <button class="secondary" type="submit" data-loading-label="Iniciando…">Iniciar Sesi&oacute;n</button>
       </form>
 
+      <hr class="form-divider">
+
+      <p class="sub-form-label">Finalizar</p>
       <form id="form-finalizar-sesion" data-api-form data-method="POST" data-endpoint="/sesiones/{sesion_id}/finalizar" data-output="out-finalizar" data-meta="meta-finalizar" novalidate autocomplete="off">
         <div class="field-row">
           <div class="field">
             <label for="finalizar-sesion-id">Sesi&oacute;n ID</label>
-            <input id="finalizar-sesion-id" name="sesion_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ejemplo: 1…">
+            <input id="finalizar-sesion-id" name="sesion_id" type="number" inputmode="numeric" min="1" data-cast="int" required autocomplete="off" placeholder="Ej: 1">
             <p id="finalizar-sesion-id-error" class="field-error"></p>
           </div>
           <div class="field">
             <label for="finalizar-kwh">kWh Consumidos</label>
-            <input id="finalizar-kwh" name="kwh_consumidos" type="number" inputmode="decimal" step="0.01" min="0.01" data-cast="decimal" required autocomplete="off" placeholder="Ejemplo: 9.50…">
+            <input id="finalizar-kwh" name="kwh_consumidos" type="number" inputmode="decimal" step="0.01" min="0.01" data-cast="decimal" required autocomplete="off" placeholder="Ej: 9.50">
             <p id="finalizar-kwh-error" class="field-error"></p>
           </div>
         </div>
@@ -210,7 +246,7 @@
           <input id="finalizar-liberado" name="liberado_en" type="datetime-local" data-cast="datetime" autocomplete="off">
           <p id="finalizar-liberado-error" class="field-error"></p>
         </div>
-        <button type="submit" data-loading-label="Finalizando Sesi&oacute;n…">Finalizar Sesi&oacute;n</button>
+        <button type="submit" data-loading-label="Finalizando…">Finalizar Sesi&oacute;n</button>
       </form>
 
       <div class="response response-stack">
@@ -221,28 +257,33 @@
       </div>
     </section>
 
+    <!-- ═══ 5. Cobros ═══ -->
     <section id="cobros" class="card">
-      <h2>Listar Cobros</h2>
+      <div class="section-header">
+        <span class="step-badge">5</span>
+        <h2>Listar Cobros</h2>
+      </div>
       <form id="form-cobros" data-api-form data-method="GET" data-endpoint="/cobros" data-output="out-cobros" data-meta="meta-cobros" novalidate autocomplete="off">
         <div class="field-row">
           <div class="field">
             <label for="cobros-referencia-tipo">Referencia Tipo</label>
-            <input id="cobros-referencia-tipo" name="referencia_tipo" type="text" data-cast="text" autocomplete="off" placeholder="Ejemplo: sesion…">
+            <input id="cobros-referencia-tipo" name="referencia_tipo" type="text" data-cast="text" autocomplete="off" placeholder="Ej: sesion">
             <p id="cobros-referencia-tipo-error" class="field-error"></p>
           </div>
           <div class="field">
             <label for="cobros-referencia-id">Referencia ID</label>
-            <input id="cobros-referencia-id" name="referencia_id" type="number" inputmode="numeric" min="1" data-cast="int" autocomplete="off" placeholder="Ejemplo: 1…">
+            <input id="cobros-referencia-id" name="referencia_id" type="number" inputmode="numeric" min="1" data-cast="int" autocomplete="off" placeholder="Ej: 1">
             <p id="cobros-referencia-id-error" class="field-error"></p>
           </div>
         </div>
-        <button type="submit" data-loading-label="Consultando Cobros…">Consultar Cobros</button>
+        <button type="submit" data-loading-label="Consultando…">Consultar Cobros</button>
       </form>
       <div class="response">
         <p class="response-meta" id="meta-cobros">Sin solicitudes todav&iacute;a.</p>
         <pre id="out-cobros" class="response-body">-</pre>
       </div>
     </section>
+
   </main>
 </body>
 </html>
