@@ -1,8 +1,10 @@
 # CargaYA Wiki Tecnica
 
-## Objetivo del sistema
+## Que construimos
 
-Nucleo transaccional para gestionar reservas y sesiones de carga EV con foco en:
+Desarrollamos un sistema para gestionar reservas de cargadores electricos (EV). La idea es que un usuario pueda reservar un cargador por franja horaria, hacer check-in con un token, iniciar y finalizar la sesion de carga, y que el sistema le cobre automaticamente por la energia consumida y el tiempo extra que dejó ocupado el cargador. Tambien implementamos la penalidad automatica cuando alguien reserva y no aparece.
+
+Las funcionalidades principales son:
 
 - Reserva por franja horaria
 - Check-in por token
@@ -19,15 +21,15 @@ Nucleo transaccional para gestionar reservas y sesiones de carga EV con foco en:
 - [[API-Gateway]]
 - [[Pruebas-y-Evidencias]]
 
-## Estructura sugerida por modulo (segun ejemplo)
+## Como organizamos cada caso en esta wiki
 
-Cada caso documentado en esta wiki sigue esta plantilla:
+Para cada decision o patron que documentamos, usamos esta estructura:
 
-- `Modulo`: componente o flujo de negocio.
-- `Problema`: complejidad o riesgo tecnico detectado.
-- `Solucion Arquitectonica`: patron(es) aplicados y justificacion.
-- `Snippet clave`: fragmento real del codigo que evidencia la decision.
-- `Resultado`: beneficio tecnico esperado.
+- `Modulo`: a que parte del sistema corresponde.
+- `Por que lo hicimos`: que problema o riesgo tecnico encontramos.
+- `Que hicimos`: patron o decision arquitectonica aplicada y por que.
+- `Snippet clave`: fragmento real del codigo que lo evidencia.
+- `Que ganamos`: beneficio concreto que nos dio esa decision.
 
 ## Arquitectura resumida
 
@@ -49,6 +51,6 @@ Cada caso documentado en esta wiki sigue esta plantilla:
 
 ## Convenciones de lectura
 
-- Se prioriza trazabilidad a archivos concretos del repositorio.
+- Tratamos de trazar cada decision hasta el archivo concreto del repositorio.
 - Los snippets son representativos y compatibles con el codigo actual.
 - Las evidencias de pruebas incluyen fecha y comandos reproducibles.

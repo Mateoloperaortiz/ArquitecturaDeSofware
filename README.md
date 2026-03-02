@@ -47,17 +47,19 @@ python manage.py seed_demo_data
 
 ## Publicacion automatizada de Wiki
 
-El script `scripts/publish_wiki.sh` sincroniza `docs/wiki/*.md` hacia la GitHub Wiki del repo.
+La wiki se publica automaticamente via GitHub Actions. Cada push a `main` que incluya cambios en `docs/wiki/**` dispara el workflow `.github/workflows/publish-wiki.yml`, que sincroniza los archivos hacia la GitHub Wiki sin necesidad de correr nada manualmente.
+
+Para previsualizar cambios localmente antes de hacer push, existe el script manual:
 
 ```bash
 # Previsualiza cambios (sin push)
 ./scripts/publish_wiki.sh --dry-run
 
-# Publica cambios
+# Publica manualmente (alternativa al workflow)
 ./scripts/publish_wiki.sh
 ```
 
-Opciones utiles:
+Opciones utiles del script:
 
 - `--message "docs(wiki): ..."` para personalizar el commit.
 - `--repo OWNER/REPO` para forzar el repositorio destino.

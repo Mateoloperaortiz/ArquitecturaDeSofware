@@ -5,10 +5,10 @@
 ## Caso 1: Procesamiento de Reservas
 
 - `Modulo`: `reservas`
-- `Problema`: la creacion de reserva combina validaciones de ventana, compatibilidad tecnica, estado del usuario y regla anti-solapamiento.
-- `Solucion Arquitectonica`:
+- `Por que lo hicimos`: crear una reserva combina varias validaciones — ventana horaria, compatibilidad del conector, estado del usuario y que no se solape con otra reserva existente. Si eso quedaba todo en la vista, se iba a convertir en un metodo gigante imposible de testear.
+- `Que hicimos`:
   - `Service Layer`: `ReservaService` orquesta el flujo transaccional.
-  - `Builder`: `ReservaBuilder` valida invariantes paso a paso antes de persistir.
+  - `Builder`: `ReservaBuilder` valida las invariantes paso a paso antes de persistir.
   - `Inyeccion de dependencias`: `ReservaService` recibe `CobroService` por constructor.
 - `Snippet clave` (`reservas/application/reserva_service.py`):
 
@@ -26,15 +26,17 @@ reserva = builder.build()
 reserva.save()
 ```
 
-- `Resultado`: la vista/API delega y las reglas quedan centralizadas y testeables.
+- `Que ganamos`: la vista/API solo delega — las reglas quedan centralizadas y cada una se puede testear por separado. Este fue el patron mas util del proyecto porque nos permitio manejar toda la complejidad de la creacion sin ensuciar la capa de presentacion.
+
+---
 
 ## Caso 2: Seleccion de Pasarela de Pago por Entorno
 
 - `Modulo`: `pagos`
-- `Problema`: el dominio debe cambiar entre pasarela simulada y real sin tocar servicios de negocio.
-- `Solucion Arquitectonica`:
-  - `Factory`: `PaymentGatewayFactory` selecciona implementacion via `PAYMENT_BACKEND`.
-  - `Abstraccion`: `CobroService` depende de `PasarelaPago`, no de implementaciones concretas.
+- `Por que lo hicimos`: necesitabamos poder probar el flujo de pagos sin depender de una pasarela real, pero tambien tener la opcion de conectar una cuando sea necesario. No queriamos que el servicio de cobros supiera cual pasarela estaba usando.
+- `Que hicimos`:
+  - `Factory`: `PaymentGatewayFactory` selecciona la implementacion segun `PAYMENT_BACKEND`.
+  - `Abstraccion`: `CobroService` depende de `PasarelaPago`, no de la implementacion concreta.
 - `Snippet clave` (`pagos/infra/factory.py`):
 
 ```python
@@ -46,16 +48,18 @@ if backend == "REAL":
 raise ValidationError(f"PAYMENT_BACKEND no soportado: {backend}")
 ```
 
-- `Resultado`: cambio de backend por configuracion, sin branching en controladores ni modelos.
+- `Que ganamos`: cambiar de pasarela es cuestion de cambiar una variable de entorno, sin tocar ni un controlador ni un modelo. Nos parecio buena idea separar el modulo de pagos asi para poder cambiar la pasarela sin tocar nada mas.
+
+---
 
 ## Caso 3: Cierre de Sesion con Cobros Derivados
 
 - `Modulo`: `operacion` + `pagos`
-- `Problema`: al finalizar sesion se deben sincronizar estados y generar cobros de energia e idle en una sola unidad de trabajo.
-- `Solucion Arquitectonica`:
-  - `Service Layer`: `SesionCargaService.finalizar_sesion(...)` concentra transicion de estados.
+- `Por que lo hicimos`: al finalizar la sesion de carga hay que actualizar varios estados (sesion, reserva, cargador) y generar cobros de energia y posiblemente idle fee, todo en una sola operacion atomica. Si alguno de esos pasos falla, no queremos dejar el sistema en un estado inconsistente.
+- `Que hicimos`:
+  - `Service Layer`: `SesionCargaService.finalizar_sesion(...)` concentra toda la transicion de estados.
   - `Composicion de servicios`: usa `CobroService` para materializar los cobros.
-  - `Transaccionalidad`: metodo marcado con `@transaction.atomic`.
+  - `Transaccionalidad`: el metodo esta marcado con `@transaction.atomic`.
 - `Snippet clave` (`operacion/application/sesion_carga_service.py`):
 
 ```python
@@ -82,15 +86,17 @@ cobro_energia = self._cobro_service.generar_cobro(
 )
 ```
 
-- `Resultado`: consistencia entre sesion, reserva, estado del cargador y cobros asociados.
+- `Que ganamos`: sesion, reserva, estado del cargador y cobros quedan siempre consistentes entre si. Si algo falla a mitad del proceso, Django revierte todo automaticamente.
+
+---
 
 ## Caso 4: API Delgada (Orquestacion)
 
 - `Modulo`: `api`
-- `Problema`: meter reglas de dominio en endpoints DRF eleva acoplamiento y duplica validaciones.
-- `Solucion Arquitectonica`:
-  - `Thin Controllers`: vistas validan entrada y delegan al Service Layer.
-  - `DI ligera`: `api/dependencies.py` centraliza creacion de servicios.
+- `Por que lo hicimos`: meter reglas de dominio en los endpoints DRF eleva el acoplamiento y hace que las validaciones se dupliquen. Quisimos que la capa HTTP fuera lo mas delgada posible.
+- `Que hicimos`:
+  - `Thin Controllers`: las vistas validan la entrada y delegan al Service Layer.
+  - `DI ligera`: `api/dependencies.py` centraliza la creacion de servicios.
   - `Errores de dominio`: se traducen en respuestas HTTP controladas.
 - `Snippet clave` (`api/views.py`):
 
@@ -104,4 +110,4 @@ except DomainError as exc:
 return Response(ReservaSerializer(reserva).data, status=status.HTTP_201_CREATED)
 ```
 
-- `Resultado`: endpoints simples, reglas unificadas y menor costo de mantenimiento.
+- `Que ganamos`: los endpoints quedan simples y legibles, las reglas estan unificadas en los servicios, y agregar un nuevo endpoint no implica duplicar logica de negocio.

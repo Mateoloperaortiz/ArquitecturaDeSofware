@@ -4,9 +4,9 @@
 
 ## ADR-001: Service Layer para logica de negocio
 
-- `Contexto`: las vistas DRF no deben concentrar reglas de estado ni transacciones.
-- `Decision`: mover orquestacion a `ReservaService`, `SesionCargaService` y `CobroService`.
-- `Impacto`: mayor testabilidad, menor duplicacion y mejor separacion por capas.
+- `Por que lo hicimos`: notamos que si la logica de negocio quedaba en las vistas DRF, todo se iba a complicar: las vistas concentrarian reglas de estado, transacciones y validaciones mezcladas.
+- `Que decidimos`: mover la orquestacion a `ReservaService`, `SesionCargaService` y `CobroService`, dejando las vistas lo mas delgadas posible.
+- `Que ganamos`: podemos testear cada servicio por separado sin levantar todo el stack HTTP, hay menos duplicacion y la separacion por capas queda clara.
 - `Evidencia`:
   - `reservas/application/reserva_service.py`
   - `operacion/application/sesion_carga_service.py`
@@ -15,9 +15,9 @@
 
 ## ADR-002: Modularizacion por dominio
 
-- `Contexto`: el flujo de negocio cruza usuarios, reservas, operacion y pagos.
-- `Decision`: dividir en apps Django por bounded context (`usuarios`, `reservas`, `operacion`, `pagos`, `api`, `shared`).
-- `Impacto`: acoplamiento menor y ownership mas claro por modulo.
+- `Por que lo hicimos`: el flujo de negocio cruza usuarios, reservas, operacion y pagos. Si todo estaba junto, cualquier cambio en una parte podia romper otra.
+- `Que decidimos`: dividir en apps Django por bounded context (`usuarios`, `reservas`, `operacion`, `pagos`, `api`, `shared`).
+- `Que ganamos`: menos acoplamiento y cada modulo tiene una responsabilidad clara. Ademas, si en el futuro quisieramos separar en microservicios, la estructura ya esta lista.
 - `Evidencia`:
   - Estructura de carpetas en raiz del repositorio.
   - Modelos y servicios agrupados por dominio.
@@ -95,55 +95,55 @@ docs/wiki/                  # Fuente de la wiki de GitHub
 
 ## ADR-003: Builder para creacion de reservas validas
 
-- `Contexto`: la construccion de `Reserva` exige validaciones encadenadas.
-- `Decision`: encapsular precondiciones en `ReservaBuilder`.
-- `Impacto`: invariantes expresadas en un solo punto, con modelos Django sin metodos de negocio.
+- `Por que lo hicimos`: crear una `Reserva` no es solo guardar datos — hay varias validaciones encadenadas que deben cumplirse antes de que la reserva sea valida. Si esas validaciones quedaban dispersas, era facil que alguna se saltara.
+- `Que decidimos`: encapsular todas las precondiciones en `ReservaBuilder`, de forma que no se pueda crear una reserva invalida.
+- `Que ganamos`: las invariantes estan expresadas en un solo lugar, y los modelos Django no se llenan de logica de negocio.
 - `Evidencia`:
   - `reservas/domain/reserva_builder.py`
   - `tests/test_reserva_builder.py`
 
 ## ADR-004: Factory para pasarela de pago configurable
 
-- `Contexto`: se requiere alternar backend de pagos real/simulado por entorno.
-- `Decision`: usar `PaymentGatewayFactory` gobernado por `PAYMENT_BACKEND`.
-- `Impacto`: despliegue flexible y pruebas desacopladas de proveedores externos.
+- `Por que lo hicimos`: necesitabamos poder alternar entre una pasarela de pago real y una simulada segun el entorno (desarrollo, pruebas, produccion) sin tocar el codigo de negocio.
+- `Que decidimos`: usar `PaymentGatewayFactory` que decide que pasarela instanciar segun la variable de entorno `PAYMENT_BACKEND`.
+- `Que ganamos`: podemos hacer pruebas con `MOCK` sin depender de un proveedor externo, y cambiar a `REAL` en produccion con solo cambiar una variable.
 - `Evidencia`:
   - `pagos/infra/factory.py`
   - `tests/test_payment_factory.py`
 
 ## ADR-005: Regla no-show como comando operativo
 
-- `Contexto`: marcar no-show depende de tiempo y ventana de gracia.
-- `Decision`: exponer proceso en `manage.py procesar_no_show` para ejecucion programada.
-- `Impacto`: operacion simple (cron/scheduler) sin agregar infraestructura de colas en esta fase.
+- `Por que lo hicimos`: marcar las reservas como no-show depende de la hora actual y una ventana de gracia. No queriamos agregar un scheduler o infraestructura de colas en esta etapa.
+- `Que decidimos`: exponer el proceso como `manage.py procesar_no_show` para que se pueda ejecutar como tarea programada (cron) cuando sea necesario.
+- `Que ganamos`: la operacion es simple de ejecutar y de testear, sin agregar dependencias externas.
 - `Evidencia`:
   - `reservas/management/commands/procesar_no_show.py`
   - `reservas/application/reserva_service.py`
   - `tests/test_no_show.py`
 
-## ADR-008: Datos demo reproducibles para sustentacion
+## ADR-006: Datos demo reproducibles para sustentacion
 
-- `Contexto`: la demostracion de front-end y API requiere IDs estables sin carga manual via admin.
-- `Decision`: agregar `python manage.py seed_demo_data` idempotente para usuario, vehiculo, estacion y cargador demo.
-- `Impacto`: setup repetible en cualquier entorno sin duplicar datos.
+- `Por que lo hicimos`: para la demo del frontend y la API necesitabamos IDs estables sin tener que cargar datos manualmente desde el admin cada vez que reiniciabamos la base de datos.
+- `Que decidimos`: agregar `python manage.py seed_demo_data`, un comando idempotente que crea el usuario, vehiculo, estacion y cargador de demo.
+- `Que ganamos`: setup repetible en cualquier entorno sin duplicar datos ni perder tiempo configurando la demo a mano.
 - `Evidencia`:
   - `shared/management/commands/seed_demo_data.py`
   - `tests/test_seed_demo_data.py`
 
-## ADR-006: Configuracion de tarifas y politicas via settings
+## ADR-007: Configuracion de tarifas y politicas via settings
 
-- `Contexto`: tarifas y politicas cambian por ambiente y ciclo de negocio.
-- `Decision`: parametrizar (`PENALIDAD_NO_SHOW`, `TARIFA_KWH`, `TARIFA_IDLE_POR_MINUTO`, `RESERVA_GRACIA_MINUTOS`, `UMBRAL_BLOQUEO_NO_SHOW`).
-- `Impacto`: ajustes operativos sin cambios de codigo.
+- `Por que lo hicimos`: las tarifas y politicas pueden cambiar entre ambientes o ciclos del negocio. No queriamos hardcodear esos valores en el codigo.
+- `Que decidimos`: parametrizar todo (`PENALIDAD_NO_SHOW`, `TARIFA_KWH`, `TARIFA_IDLE_POR_MINUTO`, `RESERVA_GRACIA_MINUTOS`, `UMBRAL_BLOQUEO_NO_SHOW`) en `settings.py`.
+- `Que ganamos`: se pueden ajustar las tarifas sin tocar el codigo, lo que es util tanto para pruebas como para cambios operativos.
 - `Evidencia`:
   - `cargaya/settings.py`
   - Uso en servicios y modelos (`reservas`, `operacion`, `usuarios`).
 
-## ADR-007: Persistencia local para iteracion rapida
+## ADR-008: Persistencia local para iteracion rapida
 
-- `Contexto`: etapa inicial de desarrollo y validacion funcional.
-- `Decision`: usar SQLite local, manteniendo diseño portable a PostgreSQL.
-- `Impacto`: setup minimo para pruebas, con migraciones como contrato de evolucion.
+- `Por que lo hicimos`: en esta etapa del proyecto priorizamos iterar rapido y validar el funcionamiento del dominio antes de preocuparnos por infraestructura de base de datos.
+- `Que decidimos`: usar SQLite local, pero manteniendo el diseño portable a PostgreSQL (sin queries especificas de SQLite).
+- `Que ganamos`: setup minimo, sin necesidad de instalar ni configurar un servidor de base de datos. Las migraciones de Django sirven como contrato de evolucion del modelo.
 - `Evidencia`:
   - Configuracion de DB en `cargaya/settings.py`
   - Migraciones en cada app (`*/migrations/`).

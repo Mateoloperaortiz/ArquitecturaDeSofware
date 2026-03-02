@@ -2,13 +2,13 @@
 
 > Navegacion: [[Home]] | [[Decisiones-Arquitectura]] | [[Patrones-Usados]] | [[Diagrama-Clases]] | [[Diagrama-Secuencia]] | [[API-Gateway]]
 
-## Objetivo de calidad
+## Que queriamos validar
 
-Validar que el flujo principal de negocio cumpla invariantes de dominio, transiciones de estado y generacion de cobros.
+Nos propusimos verificar que el flujo principal de negocio cumpliera las invariantes de dominio, las transiciones de estado y la generacion de cobros. En total implementamos 14 tests que cubren desde la creacion de reservas hasta el flujo completo de una sesion de carga.
 
 ## Suites implementadas
 
-| Suite | Tipo | Regla cubierta |
+| Suite | Tipo | Que cubre |
 | --- | --- | --- |
 | `tests/test_reserva_builder.py` | Unitaria | Creacion valida y rechazo de solapamiento |
 | `tests/test_no_show.py` | Integracion dominio + comando | No-show, strike al usuario y cobro de penalidad |
@@ -17,7 +17,7 @@ Validar que el flujo principal de negocio cumpla invariantes de dominio, transic
 | `tests/test_payment_factory.py` | Unitaria | Seleccion de pasarela por `PAYMENT_BACKEND` |
 | `tests/test_seed_demo_data.py` | Integracion de comando | Seed idempotente para datos demo (`seed_demo_data`) |
 
-## Cobertura funcional inicial
+## Cobertura funcional
 
 - Reserva valida y bloqueo de franjas solapadas.
 - Procesamiento de no-show con cambio de estado y penalidad.
@@ -39,7 +39,7 @@ PAYMENT_BACKEND=REAL python manage.py test tests.test_payment_factory
 
 ## Verificacion ejecutada (2026-02-12)
 
-Comandos corridos localmente en este repositorio:
+Corrimos los tests localmente en este repositorio y todos pasaron:
 
 - `./.venv/bin/python manage.py check`
   - `System check identified no issues (0 silenced).`
@@ -59,18 +59,30 @@ Comandos corridos localmente en este repositorio:
   - `estacion_id=...`
   - `cargador_id=...`
 
-## Riesgos y mejoras sugeridas
+## Riesgos y mejoras que identificamos
 
 - Agregar caso automatizado de token de check-in invalido (actualmente validado por servicio).
 - Incluir casos de borde de horario de estacion (`apertura/cierre` y cruce de medianoche).
 - Medir cobertura con `coverage.py` para fijar meta minima por modulo.
 
-## Guia para publicar en GitHub Wiki
+## Publicacion de la Wiki en GitHub
 
-1. Ejecutar `./scripts/publish_wiki.sh --dry-run` para previsualizar cambios.
-2. Ejecutar `./scripts/publish_wiki.sh` para publicar.
-3. Verificar enlaces `[[...]]` desde `Home` y render de Mermaid en la Wiki remota.
-4. Opcional: usar `./scripts/publish_wiki.sh --delete-missing` para sync estricto de paginas `.md`.
+La wiki se publica automaticamente via GitHub Actions. Cada vez que hacemos push a `main` y los cambios incluyen archivos en `docs/wiki/**`, el workflow `.github/workflows/publish-wiki.yml` sincroniza esos archivos hacia la GitHub Wiki del repositorio sin necesidad de correr nada manualmente.
+
+Si queremos previsualizar cambios antes de hacer push, podemos usar el script local:
+
+```bash
+# Previsualiza cambios sin publicar
+./scripts/publish_wiki.sh --dry-run
+
+# Publica manualmente (util si el workflow no esta disponible)
+./scripts/publish_wiki.sh
+
+# Sync estricto: elimina paginas remotas que ya no estan en docs/wiki/
+./scripts/publish_wiki.sh --delete-missing
+```
+
+En la mayoria de los casos no necesitamos correr el script — basta con hacer commit y push a `main` con cambios en `docs/wiki/`.
 
 ## Evidencia Git Flow
 

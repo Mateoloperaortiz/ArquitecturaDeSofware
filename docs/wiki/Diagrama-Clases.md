@@ -108,13 +108,13 @@ SesionCargaService ..> SesionCarga : persiste/transiciona
 SesionCargaService ..> CobroService : compone
 ```
 
-## Avance implementado vs roadmap total
+## Lo que implementamos y lo que nos faltaria si lo expandieramos
 
 - Clases implementadas en esta entrega (7):
   - `Usuario`, `Vehiculo`, `Estacion`, `Cargador`, `Reserva`, `SesionCarga`, `Cobro`
-- Clases pendientes para siguiente fase (5):
+- Lo que nos faltaria si continuaramos el proyecto (5):
   - `MantenimientoCargador`, `TarifaDinamica`, `Factura`, `Reembolso`, `Notificacion`
-- Avance consolidado del modelo:
+- Avance del modelo para esta entrega:
   - **7 / 12 = 58.3%**
 
 ## Como leer este diagrama

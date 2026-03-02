@@ -1,23 +1,25 @@
-# API Gateway — Estrategia y Preparacion
+# API Gateway — Vision Futura
 
 > Navegacion: [[Home]] | [[Decisiones-Arquitectura]] | [[Patrones-Usados]] | [[Diagrama-Clases]] | [[Pruebas-y-Evidencias]] | [[Diagrama-Secuencia]]
 
-## Por que un API Gateway
+> **Nota**: Esta pagina documenta una vision de escalabilidad futura, no el estado actual del sistema. Hoy CargaYA es un monolito Django y no tiene un API Gateway desplegado. Lo que describimos aca es como lo pensamos para el futuro si el proyecto creciera.
 
-Un API Gateway actua como punto unico de entrada para todos los clientes, proporcionando enrutamiento, autenticacion centralizada, rate limiting y observabilidad. CargaYA, aunque hoy es un monolito Django, fue disenado con principios que facilitan la adopcion futura de un gateway sin refactor estructural.
+## Por que pensamos en un API Gateway
 
-## Principios ya implementados
+Un API Gateway actuaria como punto unico de entrada para todos los clientes, manejando enrutamiento, autenticacion centralizada, rate limiting y observabilidad. Aunque hoy tenemos un monolito Django, lo disenamos con principios que facilitarian adoptar un gateway en el futuro sin tener que hacer un refactor estructural grande.
 
-| # | Principio | Evidencia en CargaYA |
+## Principios que ya implementamos pensando en esto
+
+| # | Principio | Como lo aplicamos en CargaYA |
 |---|---|---|
-| 1 | **Endpoints stateless** | Las vistas DRF no almacenan estado en sesion; cada request es autocontenido. |
-| 2 | **Prefijo versionado** | Todas las rutas estan bajo `/api/v1/`, permitiendo coexistencia de versiones. |
-| 3 | **Bounded contexts como microservicios potenciales** | Apps Django (`usuarios`, `reservas`, `operacion`, `pagos`) son modulos independientes con modelos y servicios propios. |
-| 4 | **Inyeccion de dependencias desacoplada** | `api/dependencies.py` centraliza la construccion del grafo de servicios; reemplazar una implementacion no requiere tocar vistas. |
-| 5 | **Respuestas JSON con codigos HTTP semanticos** | `_error_response()` traduce `NotFoundError` → 404, `ConflictError` → 409, `ValidationError` → 400; los clientes pueden reaccionar por codigo. |
-| 6 | **Configuracion externalizada** | Tarifas, umbrales y backend de pago se leen de variables de entorno (`settings.py`), compatible con cualquier orquestador (Docker, K8s). |
+| 1 | **Endpoints stateless** | Las vistas DRF no guardan estado en sesion; cada request es autocontenido, lo que facilita escalar horizontalmente. |
+| 2 | **Prefijo versionado** | Todas las rutas estan bajo `/api/v1/`, lo que permite agregar `/api/v2/` en el futuro sin romper clientes existentes. |
+| 3 | **Bounded contexts como microservicios potenciales** | Cada app Django (`usuarios`, `reservas`, `operacion`, `pagos`) tiene sus propios modelos y servicios — si en el futuro quisieramos separarlos, la estructura ya esta lista. |
+| 4 | **Inyeccion de dependencias desacoplada** | `api/dependencies.py` centraliza la construccion del grafo de servicios; reemplazar una implementacion no requiere tocar las vistas. |
+| 5 | **Respuestas JSON con codigos HTTP semanticos** | `_error_response()` traduce `NotFoundError` → 404, `ConflictError` → 409, `ValidationError` → 400; los clientes pueden reaccionar por codigo sin parsear mensajes de error. |
+| 6 | **Configuracion externalizada** | Tarifas, umbrales y backend de pago se leen de variables de entorno (`settings.py`), lo que es compatible con Docker, K8s o cualquier orquestador. |
 
-## Vision de escalabilidad
+## Como lo vemos escalando en el futuro
 
 ```mermaid
 flowchart TB
@@ -50,30 +52,30 @@ flowchart TB
     Router --> SvcPagos
 ```
 
-## Ruta de migracion sugerida
+## Ruta de migracion que pensamos
 
-### Fase 1: Monolito actual (estado actual)
+### Fase 1: Monolito actual (donde estamos hoy)
 
 - Django sirve todo bajo `/api/v1/`.
 - Un solo proceso, una sola base de datos SQLite/PostgreSQL.
-- Ideal para iteracion rapida y validacion funcional.
+- Es lo que tenemos ahora — ideal para iterar rapido y validar que el dominio funcione.
 
 ### Fase 2: Gateway frontal
 
 - Desplegar un API Gateway (Kong, AWS API Gateway, Nginx + Lua) delante del monolito.
 - El gateway maneja autenticacion JWT, rate limiting y logging centralizado.
-- El monolito sigue sirviendo todos los endpoints sin cambios.
+- El monolito seguiria sirviendo todos los endpoints sin cambios — solo cambia quien esta adelante.
 
 ### Fase 3: Extraccion gradual
 
-- Extraer el bounded context con menor acoplamiento primero (sugerido: `pagos`).
-- El gateway enruta `/api/v1/cobros` al nuevo servicio; el resto sigue en el monolito.
+- Empezar por el bounded context con menor acoplamiento (nosotros sugeriamos `pagos`).
+- El gateway enrutaria `/api/v1/cobros` al nuevo servicio; el resto seguiria en el monolito.
 - Comunicacion entre servicios via eventos o HTTP interno.
 
 ### Fase 4: Servicios independientes
 
-- Cada bounded context corre como servicio autonomo.
-- El gateway enruta por prefijo y aplica politicas por servicio.
+- Cada bounded context correria como servicio autonomo.
+- El gateway enrutaria por prefijo y aplicaria politicas por servicio.
 - Base de datos por servicio (database-per-service pattern).
 
 ## Mapeo de apps actuales a microservicios
@@ -86,10 +88,10 @@ flowchart TB
 | `pagos` | Servicio Pagos | `/api/v1/cobros` | Cobros, pasarela, reembolsos |
 | `shared` | Libreria compartida | — | Enums, excepciones, utilidades (paquete pip interno) |
 
-## Beneficios esperados del gateway
+## Que ganariamos con el gateway
 
-- **Seguridad centralizada**: autenticacion y autorizacion en un solo punto.
-- **Observabilidad**: metricas, trazas y logs unificados por request.
-- **Resiliencia**: circuit breaker y retry por servicio.
-- **Evolucion independiente**: cada servicio despliega a su propio ritmo.
-- **Compatibilidad hacia atras**: versionado de API sin impacto en clientes existentes.
+- **Seguridad centralizada**: autenticacion y autorizacion en un solo punto — no hay que replicarla en cada servicio.
+- **Observabilidad**: metricas, trazas y logs unificados por request, sin instrumentar cada servicio por separado.
+- **Resiliencia**: circuit breaker y retry por servicio, manejados desde el gateway.
+- **Evolucion independiente**: cada servicio podria desplegarse a su propio ritmo sin afectar a los demas.
+- **Compatibilidad hacia atras**: el versionado de API (`/v1/`, `/v2/`) lo maneja el gateway, sin impacto en clientes existentes.

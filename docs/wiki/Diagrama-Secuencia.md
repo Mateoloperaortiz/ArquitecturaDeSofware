@@ -4,7 +4,7 @@
 
 ## Flujo modelado
 
-Se documenta la finalizacion de sesion de carga por ser la operacion mas compleja del sistema: cruza 3 bounded contexts (`operacion`, `reservas`, `pagos`), ejecuta 2 calculos de costos, interactua con la pasarela de pago y evalua condicionalmente el idle fee.
+Elegimos documentar la finalizacion de sesion de carga porque es la operacion mas compleja del sistema: cruza 3 bounded contexts (`operacion`, `reservas`, `pagos`), tiene 2 calculos de costos, interactua con la pasarela de pago y tiene un cobro condicional (idle fee). Es la operacion donde mas decisiones arquitectonicas confluyen.
 
 ## Diagrama
 
@@ -60,16 +60,16 @@ sequenceDiagram
     View-->>Cliente: 200 OK {sesion_id, estado, cobros}
 ```
 
-## Lectura del diagrama
+## Como leer el diagrama
 
-1. **Entrada**: el cliente envia `kwh_consumidos` y opcionalmente `liberado_en` (momento en que libero el cargador). La vista valida la estructura con DRF.
-2. **Transaccion atomica**: todo el flujo corre dentro de `@transaction.atomic`. Si cualquier paso falla, se revierte la base de datos completa.
-3. **Cierre de sesion**: `SesionCargaService.finalizar_sesion()` valida estado de sesion, valida `liberado_en` y persiste `FIN/ESTADO` en la entidad.
-4. **Transicion de reserva**: el mismo servicio mueve la reserva a `COMPLETADA` (solo valido desde `CHECKED_IN`).
-5. **Liberacion del cargador**: el cargador vuelve a `DISPONIBLE` para futuras reservas.
-6. **Cobro de energia**: se calcula `kwh * TARIFA_KWH` y se genera un cobro que se autoriza y captura via la pasarela.
-7. **Cobro idle (condicional)**: si el usuario tardo mas de `IDLE_TOLERANCIA_MINUTOS` en liberar el cargador despues de finalizar la carga, se cobra `exceso_minutos * TARIFA_IDLE_POR_MINUTO`.
-8. **Respuesta**: la vista serializa la sesion y la lista de cobros generados.
+1. **Entrada**: el cliente manda `kwh_consumidos` y opcionalmente `liberado_en` (cuando saco el auto del cargador). La vista valida que los datos tengan el formato correcto con DRF antes de pasar al servicio.
+2. **Transaccion atomica**: todo el flujo corre dentro de `@transaction.atomic`. Si algo falla en el medio, Django revierte todo automaticamente — no quedan estados inconsistentes en la base de datos.
+3. **Cierre de sesion**: `SesionCargaService.finalizar_sesion()` valida que la sesion este en estado correcto, que `liberado_en` no sea anterior al fin de carga, y persiste el cierre en la entidad.
+4. **Transicion de reserva**: el mismo servicio cambia la reserva a `COMPLETADA`. Esto solo es valido si la reserva estaba en `CHECKED_IN`, de lo contrario lanza error.
+5. **Liberacion del cargador**: el cargador vuelve a `DISPONIBLE` para que otro usuario pueda reservarlo.
+6. **Cobro de energia**: calculamos `kwh * TARIFA_KWH` y generamos un cobro que se autoriza y captura directamente via la pasarela de pago.
+7. **Cobro idle (condicional)**: si el usuario demoro mas de `IDLE_TOLERANCIA_MINUTOS` en sacar el auto despues de que termino la carga, cobramos `exceso_minutos * TARIFA_IDLE_POR_MINUTO`. Este cobro solo se genera si hay exceso real.
+8. **Respuesta**: la vista serializa la sesion y todos los cobros generados y los devuelve al cliente.
 
 ## Trazabilidad a codigo
 
