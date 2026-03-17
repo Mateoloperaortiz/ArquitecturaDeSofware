@@ -8,4 +8,4 @@ class HomeViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "shared/index.html")
-        self.assertContains(response, "Panel Operativo De Reservas EV")
+        self.assertContains(response, "CargaYA")

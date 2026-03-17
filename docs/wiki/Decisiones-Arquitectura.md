@@ -41,29 +41,39 @@ reservas/                   # Bounded Context: ciclo de vida de reservas
 │   └── procesar_no_show.py #   Comando operativo de no-show
 operacion/                  # Bounded Context: estaciones y sesiones
 ├── models.py               #   Estacion, Cargador, SesionCarga (estado persistido)
+├── domain/
+│   └── horario.py          #   estacion_esta_abierta() — validacion de horario
 ├── application/
 │   └── sesion_carga_service.py  # Cierre de sesion + cobros
 pagos/                      # Bounded Context: facturacion
 ├── models.py               #   Cobro (estado persistido)
 ├── application/
-│   └── cobro_service.py    #   Generacion y captura de cobros
+│   └── cobro_service.py    #   Generacion, captura y reembolso de cobros
 ├── infra/
+│   ├── pasarela.py         #   PasarelaPago (ABC) — contrato de pasarela
 │   ├── factory.py          #   PaymentGatewayFactory (MOCK/REAL)
-│   ├── mock_pasarela.py
-│   └── real_pasarela.py
+│   ├── mock_pasarela.py    #   Implementacion mock para dev/tests
+│   └── real_pasarela.py    #   Stub para pasarela real
 api/                        # Capa de presentacion (DRF)
-├── views.py                #   Vistas delgadas, delegan a servicios
+├── views.py                #   Vistas delgadas + CuentaView para estado demo
 ├── serializers.py          #   Validacion de entrada/salida
 ├── dependencies.py         #   Contenedor DI ligero
 ├── urls.py                 #   Rutas /api/v1/
 shared/                     # Kernel compartido
 ├── domain/
-│   ├── enums.py            #   Enums de estado (Reserva, Cobro, etc.)
-│   └── exceptions.py       #   Jerarquia DomainError
+│   ├── enums.py            #   Enums de estado (Reserva, Cobro, Sesion, etc.)
+│   └── exceptions.py       #   Jerarquia DomainError → NotFoundError, ConflictError, ValidationError
 ├── management/commands/
-│   └── seed_demo_data.py   #   Semilla reproducible para demo
+│   └── seed_demo_data.py   #   Semilla reproducible (10 estaciones Medellin)
 ├── utils/
-│   └── money.py            #   Utilidades de precision decimal
+│   ├── money.py            #   decimalize() — precision decimal
+│   └── dates.py            #   parse_iso_datetime() — parseo robusto de ISO 8601
+├── views.py                #   Vista home() para panel web
+├── templates/shared/
+│   └── index.html          #   Template del panel web interactivo
+├── static/shared/
+│   ├── app.js              #   Logica del wizard, mapa Leaflet, llamadas API
+│   └── app.css             #   Estilos del panel (Glassmorphism, animaciones)
 tests/                      # Todas las pruebas (fuera de apps)
 ├── test_reserva_builder.py
 ├── test_no_show.py
@@ -72,6 +82,8 @@ tests/                      # Todas las pruebas (fuera de apps)
 ├── test_payment_factory.py
 ├── test_seed_demo_data.py
 docs/wiki/                  # Fuente de la wiki de GitHub
+scripts/
+└── publish_wiki.sh         # Script manual para publicar wiki
 ```
 
 ### Justificacion por capa
@@ -79,11 +91,11 @@ docs/wiki/                  # Fuente de la wiki de GitHub
 | Capa | Responsabilidad | Principio SOLID |
 |---|---|---|
 | `models.py` (dominio persistente) | Entidades, relaciones y estado persistido | SRP: persistencia separada de reglas de negocio |
-| `domain/` | Logica de construccion e invariantes | OCP: nuevas validaciones sin modificar modelos |
+| `domain/` | Logica de construccion, invariantes y reglas puras | OCP: nuevas validaciones sin modificar modelos |
 | `application/` | Orquestacion transaccional entre entidades | SRP: servicios coordinan, no contienen reglas de estado |
 | `infra/` | Adaptadores a sistemas externos (pasarelas) | DIP: servicios dependen de abstracciones, no de implementaciones |
 | `api/` | Traduccion HTTP ↔ dominio | ISP: cada vista expone un solo caso de uso |
-| `shared/` | Contratos transversales (enums, excepciones) | DRY: vocabulario unico compartido entre contextos |
+| `shared/` | Contratos transversales (enums, excepciones, utilidades) | DRY: vocabulario unico compartido entre contextos |
 | `tests/` | Verificacion centralizada | Separacion de concerns: tests fuera de codigo productivo |
 
 ### Beneficios medibles
@@ -98,6 +110,13 @@ docs/wiki/                  # Fuente de la wiki de GitHub
 - `Por que lo hicimos`: crear una `Reserva` no es solo guardar datos — hay varias validaciones encadenadas que deben cumplirse antes de que la reserva sea valida. Si esas validaciones quedaban dispersas, era facil que alguna se saltara.
 - `Que decidimos`: encapsular todas las precondiciones en `ReservaBuilder`, de forma que no se pueda crear una reserva invalida.
 - `Que ganamos`: las invariantes estan expresadas en un solo lugar, y los modelos Django no se llenan de logica de negocio.
+- `Validaciones implementadas`:
+  - Campos requeridos (usuario, vehiculo, cargador, ventana)
+  - Ventana valida (inicio < fin, inicio en el futuro)
+  - Usuario habilitado (cuenta activa, strikes < umbral)
+  - Vehiculo pertenece al usuario
+  - Estacion abierta en la franja y conector compatible
+  - Sin solapamiento con reservas existentes
 - `Evidencia`:
   - `reservas/domain/reserva_builder.py`
   - `tests/test_reserva_builder.py`
@@ -105,10 +124,13 @@ docs/wiki/                  # Fuente de la wiki de GitHub
 ## ADR-004: Factory para pasarela de pago configurable
 
 - `Por que lo hicimos`: necesitabamos poder alternar entre una pasarela de pago real y una simulada segun el entorno (desarrollo, pruebas, produccion) sin tocar el codigo de negocio.
-- `Que decidimos`: usar `PaymentGatewayFactory` que decide que pasarela instanciar segun la variable de entorno `PAYMENT_BACKEND`.
+- `Que decidimos`: usar `PaymentGatewayFactory` que decide que pasarela instanciar segun la variable de entorno `PAYMENT_BACKEND`. `CobroService` depende de la abstraccion `PasarelaPago` (ABC con metodos `autorizar`, `capturar`, `reembolsar`), no de las implementaciones concretas.
 - `Que ganamos`: podemos hacer pruebas con `MOCK` sin depender de un proveedor externo, y cambiar a `REAL` en produccion con solo cambiar una variable.
 - `Evidencia`:
-  - `pagos/infra/factory.py`
+  - `pagos/infra/pasarela.py` — Contrato abstracto `PasarelaPago`
+  - `pagos/infra/factory.py` — `PaymentGatewayFactory`
+  - `pagos/infra/mock_pasarela.py` — Implementacion mock
+  - `pagos/infra/real_pasarela.py` — Stub para produccion
   - `tests/test_payment_factory.py`
 
 ## ADR-005: Regla no-show como comando operativo
@@ -124,7 +146,7 @@ docs/wiki/                  # Fuente de la wiki de GitHub
 ## ADR-006: Datos demo reproducibles para sustentacion
 
 - `Por que lo hicimos`: para la demo del frontend y la API necesitabamos IDs estables sin tener que cargar datos manualmente desde el admin cada vez que reiniciabamos la base de datos.
-- `Que decidimos`: agregar `python manage.py seed_demo_data`, un comando idempotente que crea el usuario, vehiculo, estacion y cargador de demo.
+- `Que decidimos`: agregar `python manage.py seed_demo_data`, un comando idempotente que crea el usuario demo, vehiculo, y 10 estaciones de carga en Medellin y area metropolitana con 25 cargadores de distintas potencias y tipos de conector.
 - `Que ganamos`: setup repetible en cualquier entorno sin duplicar datos ni perder tiempo configurando la demo a mano.
 - `Evidencia`:
   - `shared/management/commands/seed_demo_data.py`
@@ -133,7 +155,15 @@ docs/wiki/                  # Fuente de la wiki de GitHub
 ## ADR-007: Configuracion de tarifas y politicas via settings
 
 - `Por que lo hicimos`: las tarifas y politicas pueden cambiar entre ambientes o ciclos del negocio. No queriamos hardcodear esos valores en el codigo.
-- `Que decidimos`: parametrizar todo (`PENALIDAD_NO_SHOW`, `TARIFA_KWH`, `TARIFA_IDLE_POR_MINUTO`, `RESERVA_GRACIA_MINUTOS`, `UMBRAL_BLOQUEO_NO_SHOW`) en `settings.py`.
+- `Que decidimos`: parametrizar todo en `settings.py`, leido desde variables de entorno.
+- `Variables configurables`:
+  - `PENALIDAD_NO_SHOW` (default: 12000)
+  - `TARIFA_KWH` (default: 1200)
+  - `TARIFA_IDLE_POR_MINUTO` (default: 250)
+  - `RESERVA_GRACIA_MINUTOS` (default: 10)
+  - `IDLE_TOLERANCIA_MINUTOS` (default: 5)
+  - `UMBRAL_BLOQUEO_NO_SHOW` (default: 3)
+  - `PAYMENT_BACKEND` (default: MOCK)
 - `Que ganamos`: se pueden ajustar las tarifas sin tocar el codigo, lo que es util tanto para pruebas como para cambios operativos.
 - `Evidencia`:
   - `cargaya/settings.py`
@@ -142,8 +172,21 @@ docs/wiki/                  # Fuente de la wiki de GitHub
 ## ADR-008: Persistencia local para iteracion rapida
 
 - `Por que lo hicimos`: en esta etapa del proyecto priorizamos iterar rapido y validar el funcionamiento del dominio antes de preocuparnos por infraestructura de base de datos.
-- `Que decidimos`: usar SQLite local, pero manteniendo el diseño portable a PostgreSQL (sin queries especificas de SQLite).
+- `Que decidimos`: usar SQLite local, pero manteniendo el diseno portable a PostgreSQL (sin queries especificas de SQLite).
 - `Que ganamos`: setup minimo, sin necesidad de instalar ni configurar un servidor de base de datos. Las migraciones de Django sirven como contrato de evolucion del modelo.
 - `Evidencia`:
   - Configuracion de DB en `cargaya/settings.py`
   - Migraciones en cada app (`*/migrations/`).
+
+## ADR-009: Panel web interactivo como frontend de demo
+
+- `Por que lo hicimos`: necesitabamos una forma visual de demostrar el flujo completo de reserva, check-in, sesion de carga y cobro durante la sustentacion. La API REST por si sola no permite evaluar la experiencia de usuario.
+- `Que decidimos`: construir un panel web como wizard de 5 pasos integrado en la app `shared`, usando templates Django, JavaScript vanilla y CSS con estetica Glassmorphism. El panel consume la API REST interna y agrega un mapa de estaciones con Leaflet.
+- `Que ganamos`: el flujo end-to-end es demostrable sin herramientas externas (Postman, curl), y la separacion frontend (HTML/JS/CSS) ↔ backend (API DRF) muestra la arquitectura en accion.
+- `Evidencia`:
+  - `shared/views.py` — Vista `home()` que renderiza el panel
+  - `shared/templates/shared/index.html` — Template con wizard de 5 pasos
+  - `shared/static/shared/app.js` — Logica del wizard, llamadas API, mapa Leaflet
+  - `shared/static/shared/app.css` — Estilos (Glassmorphism, animaciones, responsive)
+  - `cargaya/urls.py` — Ruta raiz `path("", home, name="home")`
+  - `api/views.py` — `CuentaView` para estado de cuenta en el panel

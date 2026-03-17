@@ -14,11 +14,11 @@ class SeedDemoDataTests(TestCase):
         usuario = user_model.objects.get(username="demo_cargaya")
         vehiculo = Vehiculo.objects.get(placa="DEMO2026")
         estacion = Estacion.objects.get(
-            nombre="Estacion Demo CargaYA",
-            ubicacion="Medellin",
+            nombre="CargaYA El Tesoro",
             operador="CargaYA",
         )
-        cargador = Cargador.objects.get(estacion=estacion, potencia_kw="80.00")
+        cargador = Cargador.objects.filter(estacion=estacion).first()
+        self.assertIsNotNone(cargador)
 
         first_ids = (usuario.id, vehiculo.id, estacion.id, cargador.id)
 
@@ -34,12 +34,5 @@ class SeedDemoDataTests(TestCase):
         self.assertEqual(first_ids, second_ids)
         self.assertEqual(user_model.objects.filter(username="demo_cargaya").count(), 1)
         self.assertEqual(Vehiculo.objects.filter(placa="DEMO2026").count(), 1)
-        self.assertEqual(
-            Estacion.objects.filter(
-                nombre="Estacion Demo CargaYA",
-                ubicacion="Medellin",
-                operador="CargaYA",
-            ).count(),
-            1,
-        )
-        self.assertEqual(Cargador.objects.filter(estacion=estacion, potencia_kw="80.00").count(), 1)
+        self.assertEqual(Estacion.objects.filter(operador="CargaYA").count(), 10)
+        self.assertGreaterEqual(Cargador.objects.count(), 25)

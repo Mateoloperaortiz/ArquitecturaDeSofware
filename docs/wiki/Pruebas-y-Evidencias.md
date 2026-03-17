@@ -14,12 +14,14 @@ Nos propusimos verificar que el flujo principal de negocio cumpliera las invaria
 | `tests/test_no_show.py` | Integracion dominio + comando | No-show, strike al usuario y cobro de penalidad |
 | `tests/test_sesion_carga.py` | Integracion de servicios | Cobro de energia + idle al finalizar sesion |
 | `tests/test_api_flujo.py` | API end-to-end | Flujo disponibilidad -> reserva -> check-in -> sesion + validaciones HTTP 400/404/409 |
-| `tests/test_payment_factory.py` | Unitaria | Seleccion de pasarela por `PAYMENT_BACKEND` |
-| `tests/test_seed_demo_data.py` | Integracion de comando | Seed idempotente para datos demo (`seed_demo_data`) |
+| `tests/test_payment_factory.py` | Unitaria | Seleccion de pasarela por `PAYMENT_BACKEND` (prefijo `mock-` vs `real-`) |
+| `tests/test_seed_demo_data.py` | Integracion de comando | Seed idempotente para datos demo (10 estaciones, 25 cargadores) |
 
 ## Cobertura funcional
 
 - Reserva valida y bloqueo de franjas solapadas.
+- Validacion de horario de estacion via `estacion_esta_abierta()`.
+- Validacion de compatibilidad de conector vehiculo/cargador.
 - Procesamiento de no-show con cambio de estado y penalidad.
 - Facturacion de energia e idle fee en cierre de sesion.
 - Flujo transaccional completo via endpoints DRF.
@@ -30,23 +32,31 @@ Nos propusimos verificar que el flujo principal de negocio cumpliera las invaria
 ## Comandos de reproduccion
 
 ```bash
+# Ejecutar todas las pruebas
 python manage.py test
-python manage.py procesar_no_show
-python manage.py seed_demo_data
+
+# Ejecutar prueba especifica
+python manage.py test tests.test_reserva_builder
+python manage.py test tests.test_no_show
+python manage.py test tests.test_sesion_carga
+python manage.py test tests.test_api_flujo
+python manage.py test tests.test_seed_demo_data
+
+# Prueba de pasarela con backend especifico
 PAYMENT_BACKEND=MOCK python manage.py test tests.test_payment_factory
 PAYMENT_BACKEND=REAL python manage.py test tests.test_payment_factory
+
+# Comandos de gestion
+python manage.py procesar_no_show
+python manage.py seed_demo_data
 ```
 
-## Verificacion ejecutada (2026-02-12)
+## Verificacion ejecutada (2026-03-17)
 
 Corrimos los tests localmente en este repositorio y todos pasaron:
 
 - `./.venv/bin/python manage.py check`
   - `System check identified no issues (0 silenced).`
-- `./.venv/bin/python manage.py test tests.test_payment_factory`
-  - `Found 2 test(s)`
-  - `Ran 2 tests in 0.001s`
-  - `OK`
 - `./.venv/bin/python manage.py test`
   - `Found 14 test(s)`
   - `Ran 14 tests`
@@ -55,14 +65,15 @@ Corrimos los tests localmente en este repositorio y todos pasaron:
 - `./.venv/bin/python manage.py seed_demo_data`
   - `Datos demo listos.`
   - `usuario_id=... username=demo_cargaya`
-  - `vehiculo_id=...`
-  - `estacion_id=...`
-  - `cargador_id=...`
+  - `Estaciones Medellín: 10`
+  - `Cargadores totales: 25`
 
 ## Riesgos y mejoras que identificamos
 
-- Agregar caso automatizado de token de check-in invalido (actualmente validado por servicio).
+- Agregar caso automatizado de token de check-in invalido (actualmente validado por servicio pero sin test dedicado).
 - Incluir casos de borde de horario de estacion (`apertura/cierre` y cruce de medianoche).
+- Agregar prueba de validacion de conector incompatible en `ReservaBuilder`.
+- Agregar prueba para `CuentaView` (`GET /api/v1/cuenta`).
 - Medir cobertura con `coverage.py` para fijar meta minima por modulo.
 
 ## Publicacion de la Wiki en GitHub

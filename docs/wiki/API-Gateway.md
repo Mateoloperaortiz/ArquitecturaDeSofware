@@ -14,10 +14,11 @@ Un API Gateway actuaria como punto unico de entrada para todos los clientes, man
 |---|---|---|
 | 1 | **Endpoints stateless** | Las vistas DRF no guardan estado en sesion; cada request es autocontenido, lo que facilita escalar horizontalmente. |
 | 2 | **Prefijo versionado** | Todas las rutas estan bajo `/api/v1/`, lo que permite agregar `/api/v2/` en el futuro sin romper clientes existentes. |
-| 3 | **Bounded contexts como microservicios potenciales** | Cada app Django (`usuarios`, `reservas`, `operacion`, `pagos`) tiene sus propios modelos y servicios — si en el futuro quisieramos separarlos, la estructura ya esta lista. |
+| 3 | **Bounded contexts como microservicios potenciales** | Cada app Django (`usuarios`, `reservas`, `operacion`, `pagos`) tiene sus propios modelos, servicios y logica de dominio — si en el futuro quisieramos separarlos, la estructura ya esta lista. |
 | 4 | **Inyeccion de dependencias desacoplada** | `api/dependencies.py` centraliza la construccion del grafo de servicios; reemplazar una implementacion no requiere tocar las vistas. |
 | 5 | **Respuestas JSON con codigos HTTP semanticos** | `_error_response()` traduce `NotFoundError` → 404, `ConflictError` → 409, `ValidationError` → 400; los clientes pueden reaccionar por codigo sin parsear mensajes de error. |
 | 6 | **Configuracion externalizada** | Tarifas, umbrales y backend de pago se leen de variables de entorno (`settings.py`), lo que es compatible con Docker, K8s o cualquier orquestador. |
+| 7 | **Abstraccion de infraestructura** | `PasarelaPago` (ABC) permite cambiar la pasarela de pago sin modificar la logica de cobros, facilitando la transicion a servicios independientes. |
 
 ## Como lo vemos escalando en el futuro
 
@@ -25,7 +26,7 @@ Un API Gateway actuaria como punto unico de entrada para todos los clientes, man
 flowchart TB
     subgraph Clientes
         App[App Movil]
-        Web[App Web]
+        Web[App Web / Panel CargaYA]
     end
 
     subgraph Gateway["API Gateway"]
@@ -56,7 +57,7 @@ flowchart TB
 
 ### Fase 1: Monolito actual (donde estamos hoy)
 
-- Django sirve todo bajo `/api/v1/`.
+- Django sirve todo bajo `/api/v1/` (9 endpoints) + panel web en `/`.
 - Un solo proceso, una sola base de datos SQLite/PostgreSQL.
 - Es lo que tenemos ahora — ideal para iterar rapido y validar que el dominio funcione.
 
@@ -82,7 +83,7 @@ flowchart TB
 
 | App Django | Microservicio | Prefijo API | Responsabilidad |
 |---|---|---|---|
-| `usuarios` | Servicio Usuarios | `/api/v1/usuarios` | Registro, autenticacion, vehiculos |
+| `usuarios` | Servicio Usuarios | `/api/v1/usuarios`, `/api/v1/cuenta` | Registro, autenticacion, vehiculos, estado de cuenta |
 | `reservas` | Servicio Reservas | `/api/v1/reservas`, `/api/v1/disponibilidad` | Ciclo de vida de reservas, no-show |
 | `operacion` | Servicio Operacion | `/api/v1/sesiones` | Estaciones, cargadores, sesiones de carga |
 | `pagos` | Servicio Pagos | `/api/v1/cobros` | Cobros, pasarela, reembolsos |

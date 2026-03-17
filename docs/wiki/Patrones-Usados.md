@@ -5,10 +5,10 @@
 ## Caso 1: Procesamiento de Reservas
 
 - `Modulo`: `reservas`
-- `Por que lo hicimos`: crear una reserva combina varias validaciones — ventana horaria, compatibilidad del conector, estado del usuario y que no se solape con otra reserva existente. Si eso quedaba todo en la vista, se iba a convertir en un metodo gigante imposible de testear.
+- `Por que lo hicimos`: crear una reserva combina varias validaciones — ventana horaria, compatibilidad del conector, estado del usuario, horario de la estacion y que no se solape con otra reserva existente. Si eso quedaba todo en la vista, se iba a convertir en un metodo gigante imposible de testear.
 - `Que hicimos`:
   - `Service Layer`: `ReservaService` orquesta el flujo transaccional.
-  - `Builder`: `ReservaBuilder` valida las invariantes paso a paso antes de persistir.
+  - `Builder`: `ReservaBuilder` valida las invariantes paso a paso antes de persistir (6 validaciones encadenadas).
   - `Inyeccion de dependencias`: `ReservaService` recibe `CobroService` por constructor.
 - `Snippet clave` (`reservas/application/reserva_service.py`):
 
@@ -35,6 +35,7 @@ reserva.save()
 - `Modulo`: `pagos`
 - `Por que lo hicimos`: necesitabamos poder probar el flujo de pagos sin depender de una pasarela real, pero tambien tener la opcion de conectar una cuando sea necesario. No queriamos que el servicio de cobros supiera cual pasarela estaba usando.
 - `Que hicimos`:
+  - `Abstract Base Class`: `PasarelaPago` define el contrato con los metodos `autorizar`, `capturar` y `reembolsar`.
   - `Factory`: `PaymentGatewayFactory` selecciona la implementacion segun `PAYMENT_BACKEND`.
   - `Abstraccion`: `CobroService` depende de `PasarelaPago`, no de la implementacion concreta.
 - `Snippet clave` (`pagos/infra/factory.py`):
@@ -96,8 +97,8 @@ cobro_energia = self._cobro_service.generar_cobro(
 - `Por que lo hicimos`: meter reglas de dominio en los endpoints DRF eleva el acoplamiento y hace que las validaciones se dupliquen. Quisimos que la capa HTTP fuera lo mas delgada posible.
 - `Que hicimos`:
   - `Thin Controllers`: las vistas validan la entrada y delegan al Service Layer.
-  - `DI ligera`: `api/dependencies.py` centraliza la creacion de servicios.
-  - `Errores de dominio`: se traducen en respuestas HTTP controladas.
+  - `DI ligera`: `api/dependencies.py` centraliza la creacion de servicios con `get_reserva_service()`, `get_sesion_service()` y `get_cobro_service()`.
+  - `Errores de dominio`: `_error_response()` traduce excepciones de dominio a codigos HTTP (`NotFoundError` → 404, `ConflictError` → 409, `ValidationError` → 400).
 - `Snippet clave` (`api/views.py`):
 
 ```python
@@ -111,3 +112,31 @@ return Response(ReservaSerializer(reserva).data, status=status.HTTP_201_CREATED)
 ```
 
 - `Que ganamos`: los endpoints quedan simples y legibles, las reglas estan unificadas en los servicios, y agregar un nuevo endpoint no implica duplicar logica de negocio.
+
+---
+
+## Caso 5: Validacion de Horario de Estacion
+
+- `Modulo`: `operacion`
+- `Por que lo hicimos`: las estaciones tienen horarios de operacion (`apertura-cierre`) y un flag de activacion. No tenia sentido permitir reservas en franjas donde la estacion estaria cerrada. Esa logica no pertenece al modelo de Django (que solo persiste datos), ni al servicio (que orquesta), sino que es una regla pura de dominio.
+- `Que hicimos`:
+  - `Funcion pura de dominio`: `estacion_esta_abierta(horario, activa, fecha_hora)` en `operacion/domain/horario.py`.
+  - `Integracion en Builder`: `ReservaBuilder._validar_estacion_y_conector()` llama a esta funcion como parte de la cadena de validaciones.
+  - `Integracion en disponibilidad`: `ReservaService.disponibilidad()` tambien la usa para filtrar cargadores.
+- `Snippet clave` (`operacion/domain/horario.py`):
+
+```python
+def estacion_esta_abierta(horario: str, activa: bool, fecha_hora: datetime) -> bool:
+    if not activa:
+        return False
+    try:
+        apertura_raw, cierre_raw = horario.split("-")
+        apertura = datetime.strptime(apertura_raw.strip(), "%H:%M").time()
+        cierre = datetime.strptime(cierre_raw.strip(), "%H:%M").time()
+    except ValueError:
+        return activa
+    hora = timezone.localtime(fecha_hora).time()
+    return apertura <= hora <= cierre
+```
+
+- `Que ganamos`: la regla de horario esta aislada, es testeable sin base de datos y reutilizable en cualquier parte del sistema que necesite saber si una estacion esta abierta.
