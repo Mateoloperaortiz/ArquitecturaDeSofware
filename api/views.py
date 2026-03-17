@@ -37,7 +37,17 @@ class DisponibilidadView(APIView):
             cargadores = get_reserva_service().disponibilidad(**data)
         except DomainError as exc:
             return _error_response(exc)
-        payload = [{"id": c.id, "estacion_id": c.estacion_id, "estado": c.estado} for c in cargadores]
+        payload = [
+            {
+                "id": c.id,
+                "estacion_id": c.estacion_id,
+                "estacion_nombre": c.estacion.nombre,
+                "potencia_kw": str(c.potencia_kw),
+                "tipos_conector": c.tipos_conector,
+                "estado": c.estado,
+            }
+            for c in cargadores
+        ]
         return Response(payload)
 
 
@@ -109,3 +119,18 @@ class CobroListView(APIView):
         serializer.is_valid(raise_exception=True)
         cobros = get_cobro_service().listar_cobros(**serializer.validated_data)
         return Response(CobroSerializer(cobros, many=True).data)
+
+
+class CuentaView(APIView):
+    def get(self, request):
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        user = User.objects.filter(pk=1).first()
+        if not user:
+            return Response({"error": "Usuario no encontrado"}, status=404)
+        return Response({
+            "id": user.id,
+            "username": user.username,
+            "estado_cuenta": getattr(user, "estado_cuenta", "ACTIVA"),
+            "strikes_no_show": getattr(user, "strikes_no_show", 0),
+        })

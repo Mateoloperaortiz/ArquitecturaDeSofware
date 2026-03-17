@@ -15,12 +15,116 @@ DEMO_EMAIL = "demo.cargaya@example.com"
 DEMO_PLACA = "DEMO2026"
 DEMO_TIPO_CONECTOR = "CCS2"
 DEMO_CAPACIDAD_KWH = Decimal("64.00")
-DEMO_ESTACION_NOMBRE = "Estacion Demo CargaYA"
-DEMO_ESTACION_UBICACION = "Medellin"
-DEMO_ESTACION_OPERADOR = "CargaYA"
-DEMO_ESTACION_HORARIO = "00:00-23:59"
-DEMO_CARGADOR_POTENCIA = Decimal("80.00")
-DEMO_CARGADOR_CONECTORES = ["CCS2", "Tipo2"]
+
+# Estaciones en barrios de Medellín y área metropolitana
+MEDELLIN_STATIONS = [
+    {
+        "nombre": "CargaYA El Tesoro",
+        "ubicacion": "El Poblado, Medellín — C.C. El Tesoro",
+        "horario": "07:00-22:00",
+        "operador": "CargaYA",
+        "cargadores": [
+            {"potencia_kw": Decimal("150.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
+            {"potencia_kw": Decimal("50.00"),  "tipos_conector": ["CCS2", "CHAdeMO", "Tipo2"]},
+            {"potencia_kw": Decimal("22.00"),  "tipos_conector": ["Tipo2", "SAE_J1772"]},
+        ],
+    },
+    {
+        "nombre": "CargaYA Laureles",
+        "ubicacion": "Laureles, Medellín — Estadio Atanasio Girardot",
+        "horario": "00:00-23:59",
+        "operador": "CargaYA",
+        "cargadores": [
+            {"potencia_kw": Decimal("80.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
+            {"potencia_kw": Decimal("22.00"), "tipos_conector": ["Tipo2", "SAE_J1772"]},
+        ],
+    },
+    {
+        "nombre": "CargaYA Envigado",
+        "ubicacion": "Envigado — Mayorca Mega Plaza",
+        "horario": "09:00-21:00",
+        "operador": "CargaYA",
+        "cargadores": [
+            {"potencia_kw": Decimal("150.00"), "tipos_conector": ["CCS2"]},
+            {"potencia_kw": Decimal("80.00"),  "tipos_conector": ["CCS2", "CHAdeMO"]},
+            {"potencia_kw": Decimal("50.00"),  "tipos_conector": ["Tipo2", "SAE_J1772"]},
+            {"potencia_kw": Decimal("22.00"),  "tipos_conector": ["Tipo2"]},
+        ],
+    },
+    {
+        "nombre": "CargaYA Belén",
+        "ubicacion": "Belén, Medellín — C.C. La Frontera",
+        "horario": "08:00-21:00",
+        "operador": "CargaYA",
+        "cargadores": [
+            {"potencia_kw": Decimal("80.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
+            {"potencia_kw": Decimal("50.00"), "tipos_conector": ["CCS2"]},
+            {"potencia_kw": Decimal("22.00"), "tipos_conector": ["Tipo2", "SAE_J1772"]},
+        ],
+    },
+    {
+        "nombre": "CargaYA Robledo",
+        "ubicacion": "Robledo, Medellín — Universidad Nacional",
+        "horario": "06:00-22:00",
+        "operador": "CargaYA",
+        "cargadores": [
+            {"potencia_kw": Decimal("80.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
+            {"potencia_kw": Decimal("22.00"), "tipos_conector": ["Tipo2"]},
+        ],
+    },
+    {
+        "nombre": "CargaYA Sabaneta",
+        "ubicacion": "Sabaneta — Parque Principal",
+        "horario": "07:00-22:00",
+        "operador": "CargaYA",
+        "cargadores": [
+            {"potencia_kw": Decimal("150.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
+            {"potencia_kw": Decimal("80.00"),  "tipos_conector": ["CCS2"]},
+            {"potencia_kw": Decimal("50.00"),  "tipos_conector": ["Tipo2", "SAE_J1772"]},
+        ],
+    },
+    {
+        "nombre": "CargaYA Centro",
+        "ubicacion": "El Centro, Medellín — Plaza Botero",
+        "horario": "06:00-22:00",
+        "operador": "CargaYA",
+        "cargadores": [
+            {"potencia_kw": Decimal("50.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
+            {"potencia_kw": Decimal("22.00"), "tipos_conector": ["Tipo2", "SAE_J1772"]},
+        ],
+    },
+    {
+        "nombre": "CargaYA Floresta",
+        "ubicacion": "La América, Medellín — Metro Floresta",
+        "horario": "00:00-23:59",
+        "operador": "CargaYA",
+        "cargadores": [
+            {"potencia_kw": Decimal("80.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
+            {"potencia_kw": Decimal("22.00"), "tipos_conector": ["Tipo2"]},
+        ],
+    },
+    {
+        "nombre": "CargaYA Itagüí",
+        "ubicacion": "Itagüí — C.C. San Nicolás",
+        "horario": "08:00-21:00",
+        "operador": "CargaYA",
+        "cargadores": [
+            {"potencia_kw": Decimal("150.00"), "tipos_conector": ["CCS2"]},
+            {"potencia_kw": Decimal("50.00"),  "tipos_conector": ["CCS2", "CHAdeMO"]},
+            {"potencia_kw": Decimal("22.00"),  "tipos_conector": ["Tipo2", "SAE_J1772"]},
+        ],
+    },
+    {
+        "nombre": "CargaYA Bello",
+        "ubicacion": "Bello — Puerta del Norte",
+        "horario": "07:00-22:00",
+        "operador": "CargaYA",
+        "cargadores": [
+            {"potencia_kw": Decimal("80.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
+            {"potencia_kw": Decimal("22.00"), "tipos_conector": ["Tipo2", "SAE_J1772"]},
+        ],
+    },
+]
 
 
 class Command(BaseCommand):
@@ -29,24 +133,21 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         usuario = self._seed_usuario()
         vehiculo = self._seed_vehiculo(usuario)
-        estacion = self._seed_estacion()
-        cargador = self._seed_cargador(estacion)
+        self._seed_medellin_stations()
 
         self.stdout.write(self.style.SUCCESS("Datos demo listos."))
-        self.stdout.write(f"usuario_id={usuario.id} username={usuario.username} password={DEMO_PASSWORD}")
-        self.stdout.write(f"vehiculo_id={vehiculo.id} placa={vehiculo.placa}")
-        self.stdout.write(f"estacion_id={estacion.id} nombre={estacion.nombre}")
-        self.stdout.write(f"cargador_id={cargador.id} conectores={','.join(cargador.tipos_conector)}")
+        self.stdout.write(f"usuario_id={usuario.id}  username={usuario.username}  password={DEMO_PASSWORD}")
+        self.stdout.write(f"vehiculo_id={vehiculo.id}  placa={vehiculo.placa}")
+        self.stdout.write(f"Estaciones Medellín: {Estacion.objects.filter(operador='CargaYA').count()}")
+        self.stdout.write(f"Cargadores totales: {Cargador.objects.count()}")
+
+    # ── Usuario / Vehículo ───────────────────────────────────
 
     def _seed_usuario(self):
         user_model = get_user_model()
         usuario, _ = user_model.objects.get_or_create(
             username=DEMO_USERNAME,
-            defaults={
-                "email": DEMO_EMAIL,
-                "first_name": "Demo",
-                "last_name": "CargaYA",
-            },
+            defaults={"email": DEMO_EMAIL, "first_name": "Demo", "last_name": "CargaYA"},
         )
         usuario.email = DEMO_EMAIL
         usuario.first_name = "Demo"
@@ -74,47 +175,37 @@ class Command(BaseCommand):
         vehiculo.save()
         return vehiculo
 
-    def _seed_estacion(self):
-        estacion = (
-            Estacion.objects.filter(
-                nombre=DEMO_ESTACION_NOMBRE,
-                ubicacion=DEMO_ESTACION_UBICACION,
-                operador=DEMO_ESTACION_OPERADOR,
-            )
-            .order_by("id")
-            .first()
-        )
-        if estacion is None:
-            estacion = Estacion.objects.create(
-                nombre=DEMO_ESTACION_NOMBRE,
-                ubicacion=DEMO_ESTACION_UBICACION,
-                horario=DEMO_ESTACION_HORARIO,
-                operador=DEMO_ESTACION_OPERADOR,
-                activa=True,
-            )
-            return estacion
-        estacion.horario = DEMO_ESTACION_HORARIO
-        estacion.activa = True
-        estacion.save(update_fields=["horario", "activa"])
-        return estacion
+    # ── Estaciones Medellín ──────────────────────────────────
 
-    def _seed_cargador(self, estacion: Estacion):
-        cargador = (
-            Cargador.objects.filter(
-                estacion=estacion,
-                potencia_kw=DEMO_CARGADOR_POTENCIA,
+    def _seed_medellin_stations(self):
+        for data in MEDELLIN_STATIONS:
+            estacion, created = Estacion.objects.get_or_create(
+                nombre=data["nombre"],
+                operador=data["operador"],
+                defaults={
+                    "ubicacion": data["ubicacion"],
+                    "horario": data["horario"],
+                    "activa": True,
+                },
             )
-            .order_by("id")
-            .first()
-        )
-        if cargador is None:
-            return Cargador.objects.create(
-                estacion=estacion,
-                potencia_kw=DEMO_CARGADOR_POTENCIA,
-                tipos_conector=DEMO_CARGADOR_CONECTORES,
-                estado=EstadoCargador.DISPONIBLE,
-            )
-        cargador.tipos_conector = DEMO_CARGADOR_CONECTORES
-        cargador.estado = EstadoCargador.DISPONIBLE
-        cargador.save(update_fields=["tipos_conector", "estado"])
-        return cargador
+            if not created:
+                estacion.ubicacion = data["ubicacion"]
+                estacion.horario = data["horario"]
+                estacion.activa = True
+                estacion.save(update_fields=["ubicacion", "horario", "activa"])
+
+            for c_data in data["cargadores"]:
+                cargador, _ = Cargador.objects.get_or_create(
+                    estacion=estacion,
+                    potencia_kw=c_data["potencia_kw"],
+                    defaults={
+                        "tipos_conector": c_data["tipos_conector"],
+                        "estado": EstadoCargador.DISPONIBLE,
+                    },
+                )
+                cargador.tipos_conector = c_data["tipos_conector"]
+                cargador.estado = EstadoCargador.DISPONIBLE
+                cargador.save(update_fields=["tipos_conector", "estado"])
+
+            status = "creada" if created else "actualizada"
+            self.stdout.write(f"  Estación {status}: {estacion.nombre} (id={estacion.id})")

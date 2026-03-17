@@ -4,6 +4,7 @@ from django.urls import path
 
 from api.views import (
     CobroListView,
+    CuentaView,
     DisponibilidadView,
     ReservaCancelarView,
     ReservaCheckInView,
@@ -22,4 +23,5 @@ urlpatterns = [
     path("sesiones/iniciar", SesionIniciarView.as_view(), name="sesion-iniciar"),
     path("sesiones/<int:sesion_id>/finalizar", SesionFinalizarView.as_view(), name="sesion-finalizar"),
     path("cobros", CobroListView.as_view(), name="cobro-listar"),
+    path("cuenta", CuentaView.as_view(), name="cuenta"),
 ]
