@@ -1,8 +1,7 @@
 (() => {
   const locale = (navigator.languages && navigator.languages[0]) || navigator.language || "es-CO";
   const timestampFormatter = new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeStyle: "short",
+    dateStyle: "medium", timeStyle: "short",
   });
 
   const liveStatus = document.getElementById("live-status");
@@ -17,11 +16,13 @@
   /* ── Toast Notifications ─────────────────────────────── */
 
   const showToast = (message, tone = "success") => {
-    if (!toastElement) {
-      return;
-    }
+    if (!toastElement) return;
     clearTimeout(toastTimer);
-    toastElement.textContent = message;
+    
+    let icon = '<i class="ph-fill ph-check-circle"></i>';
+    if (tone === "error") icon = '<i class="ph-fill ph-warning-circle"></i>';
+    
+    toastElement.innerHTML = `${icon} <span>${message}</span>`;
     toastElement.dataset.tone = tone;
     toastElement.classList.add("visible");
     toastTimer = setTimeout(() => {
@@ -32,13 +33,9 @@
   /* ── Utility ─────────────────────────────────────────── */
 
   const toIsoDateTime = (value) => {
-    if (!value) {
-      return "";
-    }
+    if (!value) return "";
     const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) {
-      return "";
-    }
+    if (Number.isNaN(parsed.getTime())) return "";
     return parsed.toISOString();
   };
 
@@ -55,40 +52,33 @@
   /* ── Status ──────────────────────────────────────────── */
 
   const setLiveStatus = (message, tone = "neutral") => {
-    if (!liveStatus) {
-      return;
-    }
-    liveStatus.textContent = message;
-    if (tone === "neutral") {
-      delete liveStatus.dataset.tone;
-      return;
-    }
+    if (!liveStatus) return;
+    
+    let icon = '<i class="ph-fill ph-info"></i>';
+    if (tone === "success") icon = '<i class="ph-fill ph-check-circle"></i>';
+    if (tone === "error") icon = '<i class="ph-fill ph-warning-circle"></i>';
+    
+    liveStatus.innerHTML = `${icon} <span>${message}</span>`;
+    
+    if (tone === "neutral") { delete liveStatus.dataset.tone; return; }
     liveStatus.dataset.tone = tone;
   };
 
-  /* ── Formatting ──────────────────────────────────────── */
-
   const formatPayload = (payload) => {
-    if (typeof payload === "string") {
-      return payload;
-    }
+    if (typeof payload === "string") return payload;
     return JSON.stringify(payload, null, 2);
   };
 
   /* ── Request History ─────────────────────────────────── */
 
   const appendHistoryEntry = ({ method, url, status, payload, ok }) => {
-    if (!requestHistory) {
-      return;
-    }
+    if (!requestHistory) return;
 
     const emptyState = requestHistory.querySelector(".history-empty");
-    if (emptyState) {
-      emptyState.remove();
-    }
+    if (emptyState) emptyState.remove();
 
     const item = document.createElement("li");
-    const line = document.createElement("p");
+    const line = document.createElement("div");
     line.className = "history-line";
 
     const statusBadge = document.createElement("span");
@@ -115,30 +105,28 @@
 
     requestHistory.prepend(item);
 
+    window.requestAnimationFrame(() => {
+        item.style.animation = "fade-in-up 0.4s ease backwards";
+    });
+
     while (requestHistory.children.length > maxHistoryEntries) {
       requestHistory.removeChild(requestHistory.lastElementChild);
     }
   };
 
   const clearHistory = () => {
-    if (!requestHistory) {
-      return;
-    }
-    requestHistory.innerHTML = '<li class="history-empty">Sin solicitudes registradas.</li>';
+    if (!requestHistory) return;
+    requestHistory.innerHTML = '<li class="history-empty"><i class="ph ph-trash"></i> Sin solicitudes registradas.</li>';
     setLiveStatus("Historial limpiado.", "neutral");
     showToast("Historial limpiado", "success");
   };
-
-  /* ── Accessibility ───────────────────────────────────── */
 
   const wireErrorAccessibility = () => {
     const fields = Array.from(document.querySelectorAll("input[id], select[id], textarea[id]"));
     fields.forEach((field) => {
       const errorId = `${field.id}-error`;
       const errorElement = document.getElementById(errorId);
-      if (!errorElement) {
-        return;
-      }
+      if (!errorElement) return;
       errorElement.setAttribute("aria-live", "polite");
       errorElement.setAttribute("aria-atomic", "true");
       field.setAttribute("aria-describedby", errorId);
@@ -152,17 +140,13 @@
   const resetFieldError = (input) => {
     input.removeAttribute("aria-invalid");
     const errorElement = findErrorElement(input);
-    if (errorElement) {
-      errorElement.textContent = "";
-    }
+    if (errorElement) errorElement.innerHTML = "";
   };
 
   const setFieldError = (input, message) => {
     input.setAttribute("aria-invalid", "true");
     const errorElement = findErrorElement(input);
-    if (errorElement) {
-      errorElement.textContent = message;
-    }
+    if (errorElement) errorElement.innerHTML = `<i class="ph-fill ph-warning-circle"></i> ${message}`;
   };
 
   const validateForm = (form) => {
@@ -175,28 +159,20 @@
 
       if (field.required && !rawValue) {
         setFieldError(field, "Completa este campo.");
-        if (!firstInvalid) {
-          firstInvalid = field;
-        }
+        if (!firstInvalid) firstInvalid = field;
         continue;
       }
 
-      if (!rawValue) {
-        continue;
-      }
+      if (!rawValue) continue;
 
       if (field.type === "number" && Number.isNaN(Number(rawValue))) {
-        setFieldError(field, "Ingresa un n\u00FAmero v\u00E1lido.");
-        if (!firstInvalid) {
-          firstInvalid = field;
-        }
+        setFieldError(field, "Ingresa un número válido.");
+        if (!firstInvalid) firstInvalid = field;
       }
 
       if (field.type === "datetime-local" && !toIsoDateTime(rawValue)) {
-        setFieldError(field, "Ingresa fecha y hora v\u00E1lidas.");
-        if (!firstInvalid) {
-          firstInvalid = field;
-        }
+        setFieldError(field, "Ingresa fecha y hora válidas.");
+        if (!firstInvalid) firstInvalid = field;
       }
     }
 
@@ -207,9 +183,7 @@
       const end = new Date(endField.value);
       if (start >= end) {
         setFieldError(endField, "La fecha de fin debe ser posterior al inicio.");
-        if (!firstInvalid) {
-          firstInvalid = endField;
-        }
+        if (!firstInvalid) firstInvalid = endField;
       }
     }
 
@@ -226,9 +200,7 @@
 
   const parseFieldValue = (field) => {
     const rawValue = field.value.trim();
-    if (!rawValue) {
-      return null;
-    }
+    if (!rawValue) return null;
 
     const cast = field.dataset.cast || "text";
     if (cast === "int") {
@@ -236,13 +208,8 @@
       return Number.isNaN(parsed) ? null : parsed;
     }
 
-    if (cast === "decimal") {
-      return rawValue;
-    }
-
-    if (cast === "datetime") {
-      return toIsoDateTime(rawValue);
-    }
+    if (cast === "decimal") return rawValue;
+    if (cast === "datetime") return toIsoDateTime(rawValue);
 
     return rawValue;
   };
@@ -253,9 +220,7 @@
 
     for (const field of fields) {
       const value = parseFieldValue(field);
-      if (value === null || value === "") {
-        continue;
-      }
+      if (value === null || value === "") continue;
       payload[field.name] = value;
     }
 
@@ -276,20 +241,18 @@
 
   const setPendingState = (form, pending) => {
     const button = form.querySelector('button[type="submit"]');
-    if (!button) {
-      return;
-    }
+    if (!button) return;
 
     if (pending) {
-      button.dataset.originalLabel = button.textContent;
+      button.dataset.originalLabel = button.innerHTML; 
       button.disabled = true;
       const loadingLabel = button.dataset.loadingLabel || "Procesando…";
-      button.textContent = loadingLabel;
+      button.innerHTML = `<i class="ph ph-spinner ph-spin"></i> ${loadingLabel}`;
       return;
     }
 
     button.disabled = false;
-    button.textContent = button.dataset.originalLabel || button.textContent;
+    button.innerHTML = button.dataset.originalLabel || button.textContent;
   };
 
   const renderOutput = (form, payload, context = {}) => {
@@ -300,7 +263,7 @@
 
     if (metaElement) {
       const statusText = context.status ? `HTTP ${context.status}` : "HTTP -";
-      metaElement.textContent = `${statusText} | Actualizado ${timestampFormatter.format(new Date())}`;
+      metaElement.innerHTML = `<i class="ph ph-terminal-window"></i> Base: ${statusText} &mdash; ${timestampFormatter.format(new Date())}`;
     }
 
     if (outputElement) {
@@ -311,13 +274,9 @@
   /* ── Flow Sync ───────────────────────────────────────── */
 
   const setFieldValue = (fieldId, value) => {
-    if (value === undefined || value === null || value === "") {
-      return;
-    }
+    if (value === undefined || value === null || value === "") return;
     const field = document.getElementById(fieldId);
-    if (field) {
-      field.value = String(value);
-    }
+    if (field) field.value = String(value);
   };
 
   const syncFlowFields = (form, responsePayload) => {
@@ -343,9 +302,7 @@
   const requestJson = async (method, endpoint, payload) => {
     const requestOptions = {
       method,
-      headers: {
-        Accept: "application/json",
-      },
+      headers: { Accept: "application/json" },
     };
 
     let requestUrl = `/api/v1${endpoint}`;
@@ -355,9 +312,7 @@
         queryParams.append(key, String(value));
       });
       const queryString = queryParams.toString();
-      if (queryString) {
-        requestUrl = `${requestUrl}?${queryString}`;
-      }
+      if (queryString) requestUrl = `${requestUrl}?${queryString}`;
     } else {
       requestOptions.headers["Content-Type"] = "application/json";
       requestOptions.body = JSON.stringify(payload);
@@ -405,18 +360,13 @@
 
     defaults.forEach(([fieldId, value]) => {
       const field = document.getElementById(fieldId);
-      if (field && !field.value) {
-        field.value = toDateTimeLocal(value);
-      }
+      if (field && !field.value) field.value = toDateTimeLocal(value);
     });
   };
 
   const confirmIfNeeded = (form) => {
     const confirmMessage = form.dataset.confirm;
-    if (!confirmMessage) {
-      return true;
-    }
-    return window.confirm(confirmMessage);
+    return !confirmMessage ? true : window.confirm(confirmMessage);
   };
 
   const registerDirtyTracking = () => {
@@ -429,19 +379,14 @@
 
     window.addEventListener("beforeunload", (event) => {
       const hasDirtyForm = forms.some((form) => form.dataset.dirty === "true");
-      if (!hasDirtyForm) {
-        return;
-      }
+      if (!hasDirtyForm) return;
       event.preventDefault();
       event.returnValue = "";
     });
   };
 
   const bindHistoryActions = () => {
-    if (!clearHistoryButton) {
-      return;
-    }
-    clearHistoryButton.addEventListener("click", clearHistory);
+    if (clearHistoryButton) clearHistoryButton.addEventListener("click", clearHistory);
   };
 
   const bindFormSubmissions = () => {
@@ -449,13 +394,8 @@
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
 
-        if (!validateForm(form)) {
-          return;
-        }
-
-        if (!confirmIfNeeded(form)) {
-          return;
-        }
+        if (!validateForm(form)) return;
+        if (!confirmIfNeeded(form)) return;
 
         const method = (form.dataset.method || "GET").toUpperCase();
         const endpointTemplate = form.dataset.endpoint || "";
@@ -473,17 +413,13 @@
         }
 
         setPendingState(form, true);
-        setLiveStatus("Enviando solicitud…");
+        setLiveStatus("Enviando solicitud al servidor…");
 
         try {
           const result = await requestJson(method, endpoint, payload);
           renderOutput(form, result.payload, { status: result.status });
           appendHistoryEntry({
-            method: result.method,
-            url: result.requestUrl,
-            status: result.status,
-            payload: result.payload,
-            ok: true,
+            method: result.method, url: result.requestUrl, status: result.status, payload: result.payload, ok: true,
           });
           syncFlowFields(form, result.payload);
           form.dataset.dirty = "false";
@@ -506,7 +442,7 @@
           });
           if (status) {
             setLiveStatus(`${errorMessage} (HTTP ${status}).`, "error");
-            showToast(`HTTP ${status} — ${errorMessage}`, "error");
+            showToast(`HTTP ${status} — Error recibido`, "error");
           } else {
             setLiveStatus(errorMessage, "error");
             showToast(errorMessage, "error");
@@ -517,8 +453,6 @@
       });
     });
   };
-
-  /* ── Boot ────────────────────────────────────────────── */
 
   initializeDateTimeDefaults();
   wireErrorAccessibility();
