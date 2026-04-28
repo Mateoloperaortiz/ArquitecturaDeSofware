@@ -5,7 +5,7 @@ Plataforma de reservas de cargadores para vehiculos electricos (EV). La Entrega 
 ## Requisitos
 
 - Docker y Docker Compose
-- Python 3.12 para ejecucion local sin contenedores
+- Python 3.14.4 para ejecucion local sin contenedores
 - Instancia EC2 en AWS Academy para sustentacion
 
 ## Ejecucion con Docker Compose
