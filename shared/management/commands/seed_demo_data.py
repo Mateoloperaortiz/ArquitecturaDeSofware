@@ -23,6 +23,8 @@ MEDELLIN_STATIONS = [
         "ubicacion": "El Poblado, Medellín — C.C. El Tesoro",
         "horario": "07:00-22:00",
         "operador": "CargaYA",
+        "latitud": Decimal("6.196684"),
+        "longitud": Decimal("-75.558830"),
         "cargadores": [
             {"potencia_kw": Decimal("150.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
             {"potencia_kw": Decimal("50.00"),  "tipos_conector": ["CCS2", "CHAdeMO", "Tipo2"]},
@@ -34,6 +36,8 @@ MEDELLIN_STATIONS = [
         "ubicacion": "Laureles, Medellín — Estadio Atanasio Girardot",
         "horario": "00:00-23:59",
         "operador": "CargaYA",
+        "latitud": Decimal("6.255157"),
+        "longitud": Decimal("-75.589218"),
         "cargadores": [
             {"potencia_kw": Decimal("80.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
             {"potencia_kw": Decimal("22.00"), "tipos_conector": ["Tipo2", "SAE_J1772"]},
@@ -44,6 +48,8 @@ MEDELLIN_STATIONS = [
         "ubicacion": "Envigado — Mayorca Mega Plaza",
         "horario": "09:00-21:00",
         "operador": "CargaYA",
+        "latitud": Decimal("6.169928"),
+        "longitud": Decimal("-75.590232"),
         "cargadores": [
             {"potencia_kw": Decimal("150.00"), "tipos_conector": ["CCS2"]},
             {"potencia_kw": Decimal("80.00"),  "tipos_conector": ["CCS2", "CHAdeMO"]},
@@ -56,6 +62,8 @@ MEDELLIN_STATIONS = [
         "ubicacion": "Belén, Medellín — C.C. La Frontera",
         "horario": "08:00-21:00",
         "operador": "CargaYA",
+        "latitud": Decimal("6.206171"),
+        "longitud": Decimal("-75.597015"),
         "cargadores": [
             {"potencia_kw": Decimal("80.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
             {"potencia_kw": Decimal("50.00"), "tipos_conector": ["CCS2"]},
@@ -67,6 +75,8 @@ MEDELLIN_STATIONS = [
         "ubicacion": "Robledo, Medellín — Universidad Nacional",
         "horario": "06:00-22:00",
         "operador": "CargaYA",
+        "latitud": Decimal("6.275090"),
+        "longitud": Decimal("-75.588202"),
         "cargadores": [
             {"potencia_kw": Decimal("80.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
             {"potencia_kw": Decimal("22.00"), "tipos_conector": ["Tipo2"]},
@@ -77,6 +87,8 @@ MEDELLIN_STATIONS = [
         "ubicacion": "Sabaneta — Parque Principal",
         "horario": "07:00-22:00",
         "operador": "CargaYA",
+        "latitud": Decimal("6.150995"),
+        "longitud": Decimal("-75.616132"),
         "cargadores": [
             {"potencia_kw": Decimal("150.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
             {"potencia_kw": Decimal("80.00"),  "tipos_conector": ["CCS2"]},
@@ -88,6 +100,8 @@ MEDELLIN_STATIONS = [
         "ubicacion": "El Centro, Medellín — Plaza Botero",
         "horario": "06:00-22:00",
         "operador": "CargaYA",
+        "latitud": Decimal("6.251840"),
+        "longitud": Decimal("-75.568850"),
         "cargadores": [
             {"potencia_kw": Decimal("50.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
             {"potencia_kw": Decimal("22.00"), "tipos_conector": ["Tipo2", "SAE_J1772"]},
@@ -98,6 +112,8 @@ MEDELLIN_STATIONS = [
         "ubicacion": "La América, Medellín — Metro Floresta",
         "horario": "00:00-23:59",
         "operador": "CargaYA",
+        "latitud": Decimal("6.261143"),
+        "longitud": Decimal("-75.599977"),
         "cargadores": [
             {"potencia_kw": Decimal("80.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
             {"potencia_kw": Decimal("22.00"), "tipos_conector": ["Tipo2"]},
@@ -108,6 +124,8 @@ MEDELLIN_STATIONS = [
         "ubicacion": "Itagüí — C.C. San Nicolás",
         "horario": "08:00-21:00",
         "operador": "CargaYA",
+        "latitud": Decimal("6.171901"),
+        "longitud": Decimal("-75.611498"),
         "cargadores": [
             {"potencia_kw": Decimal("150.00"), "tipos_conector": ["CCS2"]},
             {"potencia_kw": Decimal("50.00"),  "tipos_conector": ["CCS2", "CHAdeMO"]},
@@ -119,6 +137,8 @@ MEDELLIN_STATIONS = [
         "ubicacion": "Bello — Puerta del Norte",
         "horario": "07:00-22:00",
         "operador": "CargaYA",
+        "latitud": Decimal("6.336151"),
+        "longitud": Decimal("-75.553801"),
         "cargadores": [
             {"potencia_kw": Decimal("80.00"), "tipos_conector": ["CCS2", "CHAdeMO"]},
             {"potencia_kw": Decimal("22.00"), "tipos_conector": ["Tipo2", "SAE_J1772"]},
@@ -186,13 +206,17 @@ class Command(BaseCommand):
                     "ubicacion": data["ubicacion"],
                     "horario": data["horario"],
                     "activa": True,
+                    "latitud": data["latitud"],
+                    "longitud": data["longitud"],
                 },
             )
             if not created:
                 estacion.ubicacion = data["ubicacion"]
                 estacion.horario = data["horario"]
                 estacion.activa = True
-                estacion.save(update_fields=["ubicacion", "horario", "activa"])
+                estacion.latitud = data["latitud"]
+                estacion.longitud = data["longitud"]
+                estacion.save(update_fields=["ubicacion", "horario", "activa", "latitud", "longitud"])
 
             for c_data in data["cargadores"]:
                 cargador, _ = Cargador.objects.get_or_create(

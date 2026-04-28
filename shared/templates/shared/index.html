@@ -1,11 +1,11 @@
-{% load static %}
+{% load static i18n %}
 <!doctype html>
-<html lang="es-CO">
+<html lang="{{ current_language }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0A0A0F">
-  <title>CargaYA — Carga tu vehículo eléctrico</title>
+  <title>{% trans "CargaYA — Carga tu vehículo eléctrico" %}</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,35 +21,66 @@
   <div class="ambient-orb orb-2"></div>
   <div class="ambient-orb orb-3"></div>
 
-  <a class="skip-link" href="#main-content">Saltar al contenido</a>
+  <a class="skip-link" href="#main-content">{% trans "Saltar al contenido" %}</a>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <!-- App Header -->
   <header class="app-header">
     <div class="brand">
       <div class="brand-icon"><i class="ph-fill ph-lightning"></i></div>
       <div class="brand-text">
         <span class="brand-title">CargaYA</span>
-        <span class="brand-tagline">Carga tu vehículo eléctrico</span>
+        <span class="brand-tagline">{% trans "Carga tu vehículo eléctrico" %}</span>
       </div>
     </div>
     <div class="header-right">
       <div class="header-status">
         <span class="pulse-dot"></span>
-        <span>Sistema activo</span>
+        <span>{% trans "Sistema activo" %}</span>
       </div>
+      <form class="language-switcher" method="post" action="{% url 'set_language' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label class="sr-only" for="language-select">{% trans "Idioma" %}</label>
+        <select id="language-select" name="language" onchange="this.form.submit()">
+          {% for code, name in languages %}
+          <option value="{{ code }}"{% if code == current_language %} selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </form>
       <div id="cuenta-badge" class="cuenta-badge" hidden></div>
     </div>
   </header>
 
-  <!-- Step Progress -->
-  <nav class="wizard-progress" aria-label="Progreso del proceso">
-    <ol class="progress-track">
+  <section class="insights-grid" aria-label="{% trans 'Monitoreo de arquitectura e integraciones' %}">
+    <article class="insight-card">
+      <div class="insight-card__eyebrow">{% trans "Arquitectura distribuida" %}</div>
+      <h3>{% trans "Estado del sistema" %}</h3>
+      <div id="system-info-panel" class="insight-card__body">
+        <p class="historial-empty">{% trans "Cargando estado del sistema…" %}</p>
+      </div>
+    </article>
+    <article class="insight-card">
+      <div class="insight-card__eyebrow">{% trans "Servicio aliado" %}</div>
+      <h3>{% trans "Integración B2B" %}</h3>
+      <div id="ally-panel" class="insight-card__body">
+        <p class="historial-empty">{% trans "Consultando servicio aliado…" %}</p>
+      </div>
+    </article>
+    <article class="insight-card">
+      <div class="insight-card__eyebrow">{% trans "Adapter externo" %}</div>
+      <h3>{% trans "Open Charge Map" %}</h3>
+      <div id="ocm-panel" class="insight-card__body">
+        <p class="historial-empty">{% trans "Consultando estaciones de terceros…" %}</p>
+      </div>
+    </article>
+  </section>
 
+  <nav class="wizard-progress" aria-label="{% trans 'Progreso del proceso' %}">
+    <ol class="progress-track">
       <li class="progress-step active" data-progress="1">
         <div class="step-node">
           <div class="step-circle">1</div>
-          <span class="step-label">Horario</span>
+          <span class="step-label">{% trans "Horario" %}</span>
         </div>
       </li>
       <li class="progress-connector" data-connector="1-2"></li>
@@ -57,7 +88,7 @@
       <li class="progress-step" data-progress="2">
         <div class="step-node">
           <div class="step-circle">2</div>
-          <span class="step-label">Cargador</span>
+          <span class="step-label">{% trans "Cargador" %}</span>
         </div>
       </li>
       <li class="progress-connector" data-connector="2-3"></li>
@@ -65,7 +96,7 @@
       <li class="progress-step" data-progress="3">
         <div class="step-node">
           <div class="step-circle">3</div>
-          <span class="step-label">Reserva</span>
+          <span class="step-label">{% trans "Reserva" %}</span>
         </div>
       </li>
       <li class="progress-connector" data-connector="3-4"></li>
@@ -73,7 +104,7 @@
       <li class="progress-step" data-progress="4">
         <div class="step-node">
           <div class="step-circle">4</div>
-          <span class="step-label">Carga</span>
+          <span class="step-label">{% trans "Carga" %}</span>
         </div>
       </li>
       <li class="progress-connector" data-connector="4-5"></li>
@@ -81,30 +112,26 @@
       <li class="progress-step" data-progress="5">
         <div class="step-node">
           <div class="step-circle">5</div>
-          <span class="step-label">Cobro</span>
+          <span class="step-label">{% trans "Cobro" %}</span>
         </div>
       </li>
-
     </ol>
   </nav>
 
-  <!-- Wizard -->
   <main id="main-content" class="wizard-container">
-
-    <!-- ── Step 1: Horario ─────────────────────────────────── -->
-    <section class="wizard-step active" id="step-1" aria-label="Paso 1: Elige tu horario">
+    <section class="wizard-step active" id="step-1" aria-label="{% trans 'Paso 1: Elige tu horario' %}">
       <div class="step-card">
         <div class="step-header">
           <div class="step-number">1</div>
           <div>
-            <h2>¿Cuándo quieres cargar?</h2>
-            <p class="step-desc">Selecciona tu ventana de tiempo y buscaremos los cargadores disponibles.</p>
+            <h2>{% trans "¿Cuándo quieres cargar?" %}</h2>
+            <p class="step-desc">{% trans "Selecciona tu ventana de tiempo y buscaremos los cargadores disponibles." %}</p>
           </div>
         </div>
 
         <div class="step-1-tools">
           <button type="button" id="btn-toggle-map" class="map-toggle">
-            <i class="ph ph-map-trifold"></i> Ver mapa de estaciones
+            <i class="ph ph-map-trifold"></i> {% trans "Ver mapa de estaciones" %}
           </button>
         </div>
         <div id="station-map" class="station-map" hidden></div>
@@ -112,35 +139,30 @@
         <form id="form-disponibilidad" novalidate autocomplete="off">
           <div class="field-row">
             <div class="field">
-              <label for="disp-inicio">Llegada</label>
-              <input id="disp-inicio" name="inicio" type="datetime-local"
-                     data-cast="datetime" data-validate="inicio" required>
+              <label for="disp-inicio">{% trans "Llegada" %}</label>
+              <input id="disp-inicio" name="inicio" type="datetime-local" data-cast="datetime" data-validate="inicio" required>
               <div id="disp-inicio-error" class="field-error" role="alert"></div>
             </div>
             <div class="field">
-              <label for="disp-fin">Salida estimada</label>
-              <input id="disp-fin" name="fin" type="datetime-local"
-                     data-cast="datetime" data-validate="fin" required>
+              <label for="disp-fin">{% trans "Salida estimada" %}</label>
+              <input id="disp-fin" name="fin" type="datetime-local" data-cast="datetime" data-validate="fin" required>
               <div id="disp-fin-error" class="field-error" role="alert"></div>
             </div>
           </div>
 
           <details class="advanced-options">
-            <summary><i class="ph ph-sliders-horizontal"></i> Opciones avanzadas</summary>
+            <summary><i class="ph ph-sliders-horizontal"></i> {% trans "Opciones avanzadas" %}</summary>
             <div class="field-row">
               <div class="field">
-                <label for="disp-estacion">Estación preferida</label>
+                <label for="disp-estacion">{% trans "Estación preferida" %}</label>
                 <select id="disp-estacion" name="estacion_id" data-cast="int">
-                  <option value="">Cualquier estación</option>
-                  {% for estacion in estaciones %}
-                  <option value="{{ estacion.id }}">{{ estacion.nombre }} — {{ estacion.ubicacion }}</option>
-                  {% endfor %}
+                  <option value="">{% trans "Cargando estaciones…" %}</option>
                 </select>
               </div>
               <div class="field">
-                <label>Tipo de conector</label>
-                <div class="connector-picker" id="connector-picker" role="radiogroup" aria-label="Tipo de conector">
-                  <button type="button" class="connector-option active" data-connector="">Cualquier tipo</button>
+                <label>{% trans "Tipo de conector" %}</label>
+                <div class="connector-picker" id="connector-picker" role="radiogroup" aria-label="{% trans 'Tipo de conector' %}">
+                  <button type="button" class="connector-option active" data-connector="">{% trans "Cualquier tipo" %}</button>
                   <button type="button" class="connector-option" data-connector="CCS2">CCS2</button>
                   <button type="button" class="connector-option" data-connector="CHAdeMO">CHAdeMO</button>
                   <button type="button" class="connector-option" data-connector="Tipo2">Tipo 2</button>
@@ -154,34 +176,32 @@
           <div class="step-nav">
             <div></div>
             <button type="submit" id="btn-buscar">
-              <i class="ph-bold ph-magnifying-glass"></i> Ver cargadores disponibles
+              <i class="ph-bold ph-magnifying-glass"></i> {% trans "Ver cargadores disponibles" %}
             </button>
           </div>
         </form>
       </div>
     </section>
 
-    <!-- ── Step 2: Elegir Cargador ─────────────────────────── -->
-    <section class="wizard-step" id="step-2" aria-label="Paso 2: Elige tu cargador">
+    <section class="wizard-step" id="step-2" aria-label="{% trans 'Paso 2: Elige tu cargador' %}">
       <div class="step-card">
         <div class="step-header">
           <div class="step-number">2</div>
           <div>
-            <h2>Elige tu punto de carga</h2>
-            <p class="step-desc">Selecciona el cargador al que llegarás.</p>
+            <h2>{% trans "Elige tu punto de carga" %}</h2>
+            <p class="step-desc">{% trans "Selecciona el cargador al que llegarás." %}</p>
           </div>
         </div>
 
-        <div id="charger-grid" class="charger-grid" role="radiogroup" aria-label="Cargadores disponibles">
+        <div id="charger-grid" class="charger-grid" role="radiogroup" aria-label="{% trans 'Cargadores disponibles' %}">
           <div class="charger-card charger-card--loading">
             <i class="ph ph-circle-notch ph-spin"></i>
-            Buscando cargadores…
+            {% trans "Buscando cargadores…" %}
           </div>
         </div>
 
         <div id="cost-estimate" class="cost-estimate-card" hidden></div>
 
-        <!-- Hidden inputs populated by JS from AppState / Step 1 -->
         <input type="hidden" id="reserva-cargador-id" name="cargador_id">
         <input type="hidden" id="reserva-usuario-id" name="usuario_id" value="1">
         <input type="hidden" id="reserva-vehiculo-id" name="vehiculo_id" value="1">
@@ -191,60 +211,55 @@
 
         <div class="step-nav">
           <button type="button" class="ghost" data-go-step="1">
-            <i class="ph ph-arrow-left"></i> Volver
+            <i class="ph ph-arrow-left"></i> {% trans "Volver" %}
           </button>
           <button type="button" id="btn-reservar" disabled>
-            Reservar este cargador <i class="ph-bold ph-calendar-plus"></i>
+            {% trans "Reservar este cargador" %} <i class="ph-bold ph-calendar-plus"></i>
           </button>
         </div>
       </div>
     </section>
 
-    <!-- ── Step 3: Gestionar Reserva ──────────────────────── -->
-    <section class="wizard-step" id="step-3" aria-label="Paso 3: Gestiona tu reserva">
+    <section class="wizard-step" id="step-3" aria-label="{% trans 'Paso 3: Gestiona tu reserva' %}">
       <div class="step-card">
         <div class="step-header">
           <div class="step-number">3</div>
           <div>
-            <h2>Tu reserva está lista</h2>
-            <p class="step-desc">Confirma y registra tu llegada cuando estés en el cargador.</p>
+            <h2>{% trans "Tu reserva está lista" %}</h2>
+            <p class="step-desc">{% trans "Confirma y registra tu llegada cuando estés en el cargador." %}</p>
           </div>
         </div>
 
-        <!-- Reservation result card, injected by JS -->
         <div id="reserva-result-card" hidden></div>
-
-        <!-- Inline feedback for step 3 actions -->
         <div id="step3-feedback" hidden></div>
 
         <div class="action-group">
           <button type="button" id="btn-confirmar" class="secondary" disabled>
-            <i class="ph-bold ph-check-square"></i> Confirmar reserva
+            <i class="ph-bold ph-check-square"></i> {% trans "Confirmar reserva" %}
           </button>
           <button type="button" id="btn-checkin" class="secondary" disabled>
-            <i class="ph-bold ph-map-pin-line"></i> Ya llegué — Registrar Check-In
+            <i class="ph-bold ph-map-pin-line"></i> {% trans "Ya llegué — Registrar Check-In" %}
           </button>
         </div>
 
         <div class="step-nav">
           <button type="button" class="ghost danger-ghost" id="btn-cancelar" disabled>
-            <i class="ph ph-x-circle"></i> Cancelar reserva
+            <i class="ph ph-x-circle"></i> {% trans "Cancelar reserva" %}
           </button>
           <button type="button" id="btn-ir-sesion" disabled>
-            Conectar y cargar <i class="ph-bold ph-lightning"></i>
+            {% trans "Conectar y cargar" %} <i class="ph-bold ph-lightning"></i>
           </button>
         </div>
       </div>
     </section>
 
-    <!-- ── Step 4: Iniciar Sesión ──────────────────────────── -->
-    <section class="wizard-step" id="step-4" aria-label="Paso 4: Inicia tu sesión de carga">
+    <section class="wizard-step" id="step-4" aria-label="{% trans 'Paso 4: Inicia tu sesión de carga' %}">
       <div class="step-card">
         <div class="step-header">
           <div class="step-number">4</div>
           <div>
-            <h2>Conecta y carga</h2>
-            <p class="step-desc">Conecta el cable a tu vehículo y pulsa para iniciar la sesión.</p>
+            <h2>{% trans "Conecta y carga" %}</h2>
+            <p class="step-desc">{% trans "Conecta el cable a tu vehículo y pulsa para iniciar la sesión." %}</p>
           </div>
         </div>
 
@@ -256,48 +271,42 @@
               <i class="ph-fill ph-lightning"></i>
             </div>
           </div>
-          <p class="charge-label">Listo para cargar</p>
+          <p class="charge-label">{% trans "Listo para cargar" %}</p>
         </div>
 
-        <!-- Hidden: populated from AppState.reservaId -->
         <input type="hidden" id="iniciar-reserva-id" name="reserva_id">
 
         <div class="step-nav">
           <button type="button" class="ghost" data-go-step="3">
-            <i class="ph ph-arrow-left"></i> Volver
+            <i class="ph ph-arrow-left"></i> {% trans "Volver" %}
           </button>
           <button type="button" id="btn-iniciar-sesion">
-            <i class="ph-bold ph-plug"></i> Iniciar sesión de carga
+            <i class="ph-bold ph-plug"></i> {% trans "Iniciar sesión de carga" %}
           </button>
         </div>
       </div>
     </section>
 
-    <!-- ── Step 5: Finalizar y Cobro ──────────────────────── -->
-    <section class="wizard-step" id="step-5" aria-label="Paso 5: Finaliza y ve tu cobro">
+    <section class="wizard-step" id="step-5" aria-label="{% trans 'Paso 5: Finaliza y ve tu cobro' %}">
       <div class="step-card">
         <div class="step-header">
           <div class="step-number">5</div>
           <div>
-            <h2>Finaliza tu sesión</h2>
-            <p class="step-desc">Ingresa la energía consumida para cerrar la sesión y ver tu cobro.</p>
+            <h2>{% trans "Finaliza tu sesión" %}</h2>
+            <p class="step-desc">{% trans "Ingresa la energía consumida para cerrar la sesión y ver tu cobro." %}</p>
           </div>
         </div>
 
-        <!-- Active session card, injected by JS -->
         <div id="sesion-active-card" hidden></div>
 
         <form id="form-finalizar" novalidate autocomplete="off">
-          <!-- Hidden: populated from AppState.sesionId -->
           <input type="hidden" id="finalizar-sesion-id" name="sesion_id">
           <input type="hidden" id="finalizar-liberado" name="liberado_en">
 
           <div class="field field--large">
-            <label for="finalizar-kwh">Energía consumida <span class="label-hint">calculada automáticamente</span></label>
+            <label for="finalizar-kwh">{% trans "Energía consumida" %} <span class="label-hint">{% trans "calculada automáticamente" %}</span></label>
             <div class="input-with-unit">
-              <input id="finalizar-kwh" name="kwh_consumidos" type="number"
-                     inputmode="decimal" step="0.01" min="0.01" data-cast="decimal"
-                     required placeholder="0.00">
+              <input id="finalizar-kwh" name="kwh_consumidos" type="number" inputmode="decimal" step="0.01" min="0.01" data-cast="decimal" required placeholder="0.00">
               <span class="unit-label">kWh</span>
             </div>
             <div id="finalizar-kwh-error" class="field-error" role="alert"></div>
@@ -306,51 +315,33 @@
           <div class="step-nav">
             <div></div>
             <button type="submit" id="btn-finalizar">
-              <i class="ph-bold ph-flag-checkered"></i> Finalizar y ver cobro
+              <i class="ph-bold ph-flag-checkered"></i> {% trans "Finalizar y ver cobro" %}
             </button>
           </div>
         </form>
 
-        <!-- Billing result card, injected by JS after finalize -->
         <div id="billing-result" hidden></div>
 
-        <!-- Restart CTA -->
         <div id="restart-cta" hidden style="text-align:center; margin-top: 28px;">
           <button type="button" id="btn-restart" class="ghost">
-            <i class="ph ph-arrow-counter-clockwise"></i> Nueva sesión de carga
+            <i class="ph ph-arrow-counter-clockwise"></i> {% trans "Nueva sesión de carga" %}
           </button>
         </div>
-
       </div>
     </section>
-
   </main>
 
-  <!-- ── Historial de cobros ──────────────────────────────── -->
   <section id="historial-panel" class="historial-panel">
     <div class="historial-header">
-      <h3>Historial de cobros</h3>
+      <h3>{% trans "Historial de cobros" %}</h3>
       <button type="button" id="btn-refresh-historial" class="ghost">
-        <i class="ph ph-arrows-clockwise"></i> Actualizar
+        <i class="ph ph-arrows-clockwise"></i> {% trans "Actualizar" %}
       </button>
     </div>
-    <div id="historial-list"><p class="historial-empty">Sin cobros registrados.</p></div>
+    <div id="historial-list"><p class="historial-empty">{% trans "Sin cobros registrados." %}</p></div>
   </section>
 
-  <script id="station-data" type="application/json">
-  [
-    { "nombre": "CargaYA El Tesoro", "lat": 6.2018, "lng": -75.5789 },
-    { "nombre": "CargaYA Laureles",  "lat": 6.2533, "lng": -75.5881 },
-    { "nombre": "CargaYA Envigado",  "lat": 6.1730, "lng": -75.5905 },
-    { "nombre": "CargaYA Belén",     "lat": 6.2282, "lng": -75.6098 },
-    { "nombre": "CargaYA Robledo",   "lat": 6.2851, "lng": -75.5898 },
-    { "nombre": "CargaYA Sabaneta",  "lat": 6.1466, "lng": -75.6162 },
-    { "nombre": "CargaYA Centro",    "lat": 6.2534, "lng": -75.5741 },
-    { "nombre": "CargaYA Floresta",  "lat": 6.2494, "lng": -75.6039 },
-    { "nombre": "CargaYA Itagüí",    "lat": 6.1851, "lng": -75.6045 },
-    { "nombre": "CargaYA Bello",     "lat": 6.3296, "lng": -75.5562 }
-  ]
-  </script>
+  {{ frontend_config|json_script:"app-config" }}
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </body>
 </html>

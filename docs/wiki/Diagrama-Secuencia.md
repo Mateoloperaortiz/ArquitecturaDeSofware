@@ -12,24 +12,28 @@ Elegimos documentar la finalizacion de sesion de carga porque es la operacion ma
 sequenceDiagram
     autonumber
     participant Cliente
-    participant View as SesionFinalizarView
-    participant Service as SesionCargaService
+    participant Gateway as Nginx API Gateway
+    participant Flask as operacion-service Flask
+    participant Handler as handle_sesion_finalizar
+    participant Service as _finalizar_sesion_distribuida
     participant Sesion as SesionCarga
     participant Reserva as Reserva
     participant Cargador as Cargador
     participant Cobro as CobroService
     participant Pasarela as PasarelaPago
 
-    Cliente->>View: POST /api/v1/sesiones/{id}/finalizar<br/>{kwh_consumidos, liberado_en}
-    View->>View: Validar entrada (FinalizarSesionSerializer)
-    View->>Service: finalizar_sesion(sesion_id, kwh, liberado_en)
+    Cliente->>Gateway: POST /api/v1/sesiones/{id}/finalizar<br/>{kwh_consumidos, liberado_en}
+    Gateway->>Flask: Enruta a operacion-service:5002
+    Flask->>Handler: handle_sesion_finalizar()
+    Handler->>Handler: Validar entrada (FinalizarSesionSerializer)
+    Handler->>Service: _finalizar_sesion_distribuida(sesion_id, kwh, liberado_en)
 
     Note over Service: @transaction.atomic
 
     Service->>Service: Validar sesion INICIADA y liberado_en >= fin
     alt Estado invalido / tiempo invalido
-        Service-->>View: raise ConflictError
-        View-->>Cliente: 409/400
+        Service-->>Handler: raise ConflictError
+        Handler-->>Cliente: 409/400
     end
     Service->>Sesion: Actualizar fin_carga_real, liberado_en, kwh, estado=FINALIZADA
 
@@ -40,7 +44,7 @@ sequenceDiagram
 
     Note over Service: Calcular costo energia = kwh * TARIFA_KWH
 
-    Service->>Cobro: generar_cobro(SESION, ENERGIA, monto, capturar=True)
+    Service->>Cobro: POST /internal/cobros (pagos-service)
     Cobro->>Pasarela: autorizar(monto)
     Pasarela-->>Cobro: transaccion_id
     Cobro->>Cobro: persistir estado AUTORIZADO/CAPTURADO
@@ -49,15 +53,15 @@ sequenceDiagram
     Note over Service: Calcular idle fee<br/>exceso = liberado_en - fin_carga - tolerancia
 
     alt idle fee > 0
-        Service->>Cobro: generar_cobro(SESION, IDLE, idle_fee, capturar=True)
+        Service->>Cobro: POST /internal/cobros (pagos-service)
         Cobro->>Pasarela: autorizar(idle_fee)
         Pasarela-->>Cobro: transaccion_id
         Cobro->>Cobro: persistir estado AUTORIZADO/CAPTURADO
         Cobro-->>Service: cobro_idle
     end
 
-    Service-->>View: (sesion, [cobros])
-    View-->>Cliente: 200 OK {sesion_id, estado, cobros}
+    Service-->>Handler: (sesion, [cobros])
+    Handler-->>Cliente: 200 OK {sesion_id, estado, cobros}
 ```
 
 ## Diagrama — Crear Reserva
@@ -66,22 +70,26 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     participant Cliente
-    participant View as ReservaCreateView
+    participant Gateway as Nginx API Gateway
+    participant Flask as reservas-service Flask
+    participant Handler as handle_reserva_create
     participant Service as ReservaService
     participant Builder as ReservaBuilder
     participant Horario as estacion_esta_abierta
     participant DB as Database
 
-    Cliente->>View: POST /api/v1/reservas<br/>{usuario_id, vehiculo_id, cargador_id, ventana_inicio, ventana_fin}
-    View->>View: Validar entrada (ReservaCreateSerializer)
-    View->>Service: crear_reserva(**datos)
+    Cliente->>Gateway: POST /api/v1/reservas<br/>{usuario_id, vehiculo_id, cargador_id, ventana_inicio, ventana_fin}
+    Gateway->>Flask: Enruta a reservas-service:5001
+    Flask->>Handler: handle_reserva_create()
+    Handler->>Handler: Validar entrada (ReservaCreateSerializer)
+    Handler->>Service: crear_reserva(**datos)
 
     Note over Service: @transaction.atomic
 
     Service->>DB: Buscar usuario, vehiculo, cargador
     alt Entidad no encontrada
-        Service-->>View: raise NotFoundError
-        View-->>Cliente: 404
+        Service-->>Handler: raise NotFoundError
+        Handler-->>Cliente: 404
     end
 
     Service->>Builder: con_usuario().con_vehiculo().con_cargador().con_ventana()
@@ -95,27 +103,27 @@ sequenceDiagram
     Builder->>DB: Verificar solapamiento de franjas
     alt Validacion falla
         Builder-->>Service: raise ValidationError / ConflictError
-        Service-->>View: propaga excepcion
-        View-->>Cliente: 400/409
+        Service-->>Handler: propaga excepcion
+        Handler-->>Cliente: 400/409
     end
 
     Builder-->>Service: Reserva (sin persistir)
     Service->>DB: reserva.save()
-    Service-->>View: reserva creada
-    View-->>Cliente: 201 Created {reserva}
+    Service-->>Handler: reserva creada
+    Handler-->>Cliente: 201 Created {reserva}
 ```
 
 ## Como leer los diagramas
 
 ### Finalizar Sesion
-1. **Entrada**: el cliente manda `kwh_consumidos` y opcionalmente `liberado_en` (cuando saco el auto del cargador). La vista valida que los datos tengan el formato correcto con DRF antes de pasar al servicio.
+1. **Entrada**: el cliente manda `kwh_consumidos` y opcionalmente `liberado_en` (cuando saco el auto del cargador). Nginx enruta a `operacion-service`, donde el handler valida el formato con DRF serializers antes de pasar al servicio.
 2. **Transaccion atomica**: todo el flujo corre dentro de `@transaction.atomic`. Si algo falla en el medio, Django revierte todo automaticamente — no quedan estados inconsistentes en la base de datos.
 3. **Cierre de sesion**: `SesionCargaService.finalizar_sesion()` valida que la sesion este en estado correcto, que `liberado_en` no sea anterior al fin de carga, y persiste el cierre en la entidad.
 4. **Transicion de reserva**: el mismo servicio cambia la reserva a `COMPLETADA`. Esto solo es valido si la reserva estaba en `CHECKED_IN`, de lo contrario lanza error.
 5. **Liberacion del cargador**: el cargador vuelve a `DISPONIBLE` para que otro usuario pueda reservarlo.
 6. **Cobro de energia**: calculamos `kwh * TARIFA_KWH` y generamos un cobro que se autoriza y captura directamente via la pasarela de pago.
 7. **Cobro idle (condicional)**: si el usuario demoro mas de `IDLE_TOLERANCIA_MINUTOS` en sacar el auto despues de que termino la carga, cobramos `exceso_minutos * TARIFA_IDLE_POR_MINUTO`. Este cobro solo se genera si hay exceso real.
-8. **Respuesta**: la vista serializa la sesion y todos los cobros generados y los devuelve al cliente.
+8. **Respuesta**: el handler serializa la sesion y todos los cobros generados y los devuelve al cliente.
 
 ### Crear Reserva
 1. **Entrada**: el cliente manda los IDs de usuario, vehiculo y cargador, junto con la ventana horaria.
@@ -129,15 +137,17 @@ sequenceDiagram
 
 | Paso del diagrama | Archivo | Metodo/Funcion |
 |---|---|---|
-| Validar entrada (Finalizar) | `api/views.py` | `SesionFinalizarView.post()` |
-| `finalizar_sesion()` | `operacion/application/sesion_carga_service.py` | `SesionCargaService.finalizar_sesion()` |
-| Validacion de tiempos | `operacion/application/sesion_carga_service.py` | `SesionCargaService.finalizar_sesion()` |
-| Transicion de reserva | `operacion/application/sesion_carga_service.py` | `SesionCargaService.finalizar_sesion()` |
-| Calculo energia | `operacion/application/sesion_carga_service.py` | `_calcular_costo_energia()` |
-| Calculo idle fee | `operacion/application/sesion_carga_service.py` | `_calcular_idle_fee()` |
-| `generar_cobro()` | `pagos/application/cobro_service.py` | `CobroService.generar_cobro()` |
+| Ruteo Finalizar | `docker/nginx.conf` | `/api/v1/sesiones* -> operacion-service` |
+| Validar entrada (Finalizar) | `services/operacion_service/handlers.py` | `handle_sesion_finalizar()` |
+| `finalizar_sesion()` distribuido | `services/operacion_service/handlers.py` | `_finalizar_sesion_distribuida()` |
+| Validacion de tiempos | `services/operacion_service/handlers.py` | `_finalizar_sesion_distribuida()` |
+| Transicion de reserva | `services/operacion_service/handlers.py` | `_finalizar_sesion_distribuida()` |
+| Calculo energia | `services/operacion_service/handlers.py` | `_calcular_costo_energia()` |
+| Calculo idle fee | `services/operacion_service/handlers.py` | `_calcular_idle_fee()` |
+| Cobro interno | `services/pagos_service/handlers.py` | `handle_internal_cobro_create()` |
 | Pasarela de pago | `pagos/infra/factory.py` | `PaymentGatewayFactory.crear()` |
-| Validar entrada (Reserva) | `api/views.py` | `ReservaCreateView.post()` |
+| Ruteo Reserva | `docker/nginx.conf` | `/api/v1/reservas* -> reservas-service` |
+| Validar entrada (Reserva) | `services/reservas_service/handlers.py` | `handle_reserva_create()` |
 | `crear_reserva()` | `reservas/application/reserva_service.py` | `ReservaService.crear_reserva()` |
 | Builder validaciones | `reservas/domain/reserva_builder.py` | `ReservaBuilder.build()` |
 | Validacion de horario | `operacion/domain/horario.py` | `estacion_esta_abierta()` |

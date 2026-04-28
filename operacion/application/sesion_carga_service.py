@@ -7,6 +7,7 @@ from typing import Optional
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from operacion.models import SesionCarga
 from pagos.application.cobro_service import CobroService
@@ -24,9 +25,9 @@ class SesionCargaService:
     def iniciar_sesion(self, reserva_id: int) -> SesionCarga:
         reserva = self._get_reserva(reserva_id)
         if reserva.estado != EstadoReserva.CHECKED_IN:
-            raise ConflictError("La reserva debe estar en checked-in para iniciar sesion")
+            raise ConflictError(_("La reserva debe estar en checked-in para iniciar sesion"))
         if hasattr(reserva, "sesion_carga"):
-            raise ConflictError("La reserva ya tiene una sesion asociada")
+            raise ConflictError(_("La reserva ya tiene una sesion asociada"))
         reserva.cargador.estado = EstadoCargador.OCUPADO
         reserva.cargador.save(update_fields=["estado"])
         return SesionCarga.objects.create(reserva=reserva, inicio_real=timezone.now())
@@ -40,10 +41,10 @@ class SesionCargaService:
     ) -> tuple[SesionCarga, list]:
         sesion = self._get_sesion(sesion_id)
         if sesion.estado != EstadoSesion.INICIADA:
-            raise ConflictError("Solo una sesion iniciada puede finalizarse")
+            raise ConflictError(_("Solo una sesion iniciada puede finalizarse"))
         fin = timezone.now()
         if liberado_en is not None and liberado_en < fin:
-            raise ValidationError("La fecha de liberacion no puede ser anterior al fin de carga")
+            raise ValidationError(_("La fecha de liberacion no puede ser anterior al fin de carga"))
         sesion.fin_carga_real = fin
         sesion.liberado_en = liberado_en or fin
         sesion.kwh_consumidos = decimalize(kwh_consumidos)
@@ -51,7 +52,7 @@ class SesionCargaService:
         sesion.save(update_fields=["fin_carga_real", "liberado_en", "kwh_consumidos", "estado"])
 
         if sesion.reserva.estado != EstadoReserva.CHECKED_IN:
-            raise ConflictError("Solo reservas checked-in pueden completarse")
+            raise ConflictError(_("Solo reservas checked-in pueden completarse"))
         sesion.reserva.estado = EstadoReserva.COMPLETADA
         sesion.reserva.save(update_fields=["estado"])
 
@@ -102,10 +103,10 @@ class SesionCargaService:
         try:
             return Reserva.objects.get(pk=reserva_id)
         except Reserva.DoesNotExist as exc:
-            raise NotFoundError("Reserva no encontrada") from exc
+            raise NotFoundError(_("Reserva no encontrada")) from exc
 
     def _get_sesion(self, sesion_id: int) -> SesionCarga:
         try:
             return SesionCarga.objects.select_related("reserva").get(pk=sesion_id)
         except SesionCarga.DoesNotExist as exc:
-            raise NotFoundError("Sesion no encontrada") from exc
+            raise NotFoundError(_("Sesion no encontrada")) from exc

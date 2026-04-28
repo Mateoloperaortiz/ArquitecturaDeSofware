@@ -1,11 +1,150 @@
 """Vistas de interfaz para CargaYA."""
 
+from django.conf import settings
+from django.http import JsonResponse
 from django.shortcuts import render
-
-from operacion.models import Estacion
+from django.utils.translation import gettext as _
 
 
 def home(request):
-    """Renderiza el panel web simple de operaciones."""
-    estaciones = Estacion.objects.filter(activa=True).order_by("nombre")
-    return render(request, "shared/index.html", {"estaciones": estaciones})
+    """Renderiza el shell web que consume microservicios."""
+    current_language = getattr(request, "LANGUAGE_CODE", settings.LANGUAGE_CODE)
+    frontend_config = {
+        "language": current_language,
+        "endpoints": {
+            "cuenta": "/api/v1/cuenta",
+            "cobros": "/api/v1/cobros",
+            "disponibilidad": "/api/v1/disponibilidad",
+            "reservas": "/api/v1/reservas",
+            "sesionesIniciar": "/api/v1/sesiones/iniciar",
+            "sesionesBase": "/api/v1/sesiones",
+            "estaciones": "/api/v1/estaciones",
+            "systemInfo": "/api/v1/system-info",
+            "ally": "/api/v1/integraciones/aliado",
+            "openChargeMap": "/api/v1/integraciones/open-charge-map",
+        },
+        "tariffs": {
+            "kwh": str(settings.TARIFA_KWH),
+            "idlePerMinute": str(settings.TARIFA_IDLE_POR_MINUTO),
+            "idleGraceMinutes": settings.IDLE_TOLERANCIA_MINUTOS,
+        },
+        "map": {
+            "lat": settings.MAP_DEFAULT_LAT,
+            "lng": settings.MAP_DEFAULT_LNG,
+            "zoom": settings.MAP_DEFAULT_ZOOM,
+        },
+        "messages": {
+            "dash": _("—"),
+            "httpError": _("Error HTTP {status}"),
+            "missingFieldRoute": _('Falta el campo "{field}" para construir la ruta.'),
+            "processing": _("Procesando…"),
+            "searchingChargers": _("Buscando cargadores…"),
+            "selectButton": _("Seleccionar"),
+            "showStationMap": _("Ver mapa de estaciones"),
+            "hideStationMap": _("Cerrar mapa"),
+            "validationRequired": _("Completa este campo."),
+            "validationNumber": _("Ingresa un número válido."),
+            "validationDateTime": _("Ingresa fecha y hora válidas."),
+            "validationDateRange": _("La fecha de salida debe ser posterior a la llegada."),
+            "estadoPendiente": _("Pendiente de confirmación"),
+            "estadoConfirmada": _("Confirmada"),
+            "estadoCheckedIn": _("Llegada registrada"),
+            "estadoCancelada": _("Cancelada"),
+            "estadoExpirada": _("Expirada"),
+            "estadoActiva": _("Activa"),
+            "estadoFinalizada": _("Finalizada"),
+            "speedUltra": _("Ultra Rápido"),
+            "speedFast": _("Rápido"),
+            "speedMid": _("Semi-rápido"),
+            "speedStandard": _("Estándar"),
+            "stationFallback": _("Estación"),
+            "noChargersTitle": _("No encontramos cargadores disponibles en ese horario."),
+            "noChargersHint": _("Intenta con otro rango de tiempo."),
+            "chargerAvailable": _("{count} cargador disponible"),
+            "chargersAvailable": _("{count} cargadores disponibles"),
+            "estimateLabel": _("Tarifa: %(tarifa)s COP/kWh | Idle: %(idle)s COP/min (%(gracia)s min gratis)")
+            % {
+                "tarifa": settings.TARIFA_KWH,
+                "idle": settings.TARIFA_IDLE_POR_MINUTO,
+                "gracia": settings.IDLE_TOLERANCIA_MINUTOS,
+            },
+            "reservationCreated": _("Reserva creada"),
+            "referenceLabel": _("Referencia"),
+            "fieldStatus": _("Estado"),
+            "fieldArrival": _("Llegada"),
+            "fieldDeparture": _("Salida"),
+            "fieldCharger": _("Cargador"),
+            "fieldCheckinToken": _("Token de check-in"),
+            "sessionRunning": _("Sesión en curso"),
+            "sessionChargingTime": _("Tiempo cargando"),
+            "billingFinished": _("Sesión finalizada"),
+            "billingSummary": _("Resumen de cobros"),
+            "billingTotal": _("Total"),
+            "billingEmpty": _("Sin cobros registrados."),
+            "fieldCharge": _("Cobro"),
+            "accountStrikes": _("{count} strikes"),
+            "sessionResumed": _("Sesión retomada"),
+            "reservationRestored": _("Reserva activa restaurada"),
+            "historyLoadError": _("Error al cargar el historial."),
+            "accountNotFound": _("Usuario no encontrado"),
+            "reservationCreatedToast": _("Reserva creada exitosamente"),
+            "reservationCreateError": _("No se pudo crear la reserva."),
+            "reservationConfirmedToast": _("Reserva confirmada"),
+            "reservationConfirmError": _("No se pudo confirmar la reserva."),
+            "reservationConfirmToastError": _("Error al confirmar"),
+            "reservationCancelledToast": _("Reserva cancelada"),
+            "reservationCancelError": _("No se pudo cancelar la reserva."),
+            "sessionStartedToast": _("Sesión de carga iniciada"),
+            "sessionStartError": _("No se pudo iniciar la sesión."),
+            "sessionFinishedToast": _("Sesión finalizada"),
+            "sessionFinishError": _("No se pudo finalizar la sesión."),
+            "checkinToast": _("Check-in exitoso"),
+            "checkinError": _("No se pudo registrar el check-in."),
+            "checkinToastError": _("Error en check-in"),
+            "reservationConfirmedFeedback": _("Reserva confirmada. Dirígete al punto de carga."),
+            "checkinFeedback": _("Check-in registrado. Ya puedes conectar el cable."),
+            "confirmCancel": _("¿Seguro que quieres cancelar esta reserva?"),
+            "readyToCharge": _("Listo para cargar"),
+            "startingSession": _("Iniciando sesión…"),
+            "charging": _("¡Cargando!"),
+            "newSessionReady": _("¡Listo para una nueva carga!"),
+            "chargerLoadError": _("No se pudieron cargar los cargadores."),
+            "stationAny": _("Cualquier estación"),
+            "connectorAny": _("Cualquier tipo"),
+            "loadingStations": _("Cargando estaciones…"),
+            "systemInfoUnavailable": _("No fue posible cargar el estado del sistema."),
+            "allyTeamFallback": _("Equipo aliado"),
+            "allyUnavailable": _("La integración aliada no está disponible en este momento."),
+            "statusAvailable": _("Disponible"),
+            "statusDegraded": _("Degradado"),
+            "statusOk": _("Correcto"),
+            "statusEmpty": _("Sin datos"),
+            "openChargeMapName": _("Open Charge Map"),
+            "ocmStationsAdapted": _("{count} estaciones adaptadas"),
+            "ocmUnavailable": _("No fue posible consultar Open Charge Map."),
+        },
+    }
+    return render(
+        request,
+        "shared/index.html",
+        {
+            "languages": settings.LANGUAGES,
+            "current_language": current_language,
+            "map_default_lat": settings.MAP_DEFAULT_LAT,
+            "map_default_lng": settings.MAP_DEFAULT_LNG,
+            "map_default_zoom": settings.MAP_DEFAULT_ZOOM,
+            "service_proxy_enabled": settings.SERVICE_PROXY_ENABLED,
+            "frontend_config": frontend_config,
+        },
+    )
+
+
+def health(_request):
+    return JsonResponse(
+        {
+            "service": "web-bff",
+            "status": "ok",
+            "environment": settings.APP_ENV,
+            "version": settings.APP_VERSION,
+        }
+    )

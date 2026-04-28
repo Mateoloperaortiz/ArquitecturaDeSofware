@@ -5,6 +5,7 @@ from typing import Optional
 
 from django.conf import settings
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from operacion.domain.horario import estacion_esta_abierta
 from reservas.models import Reserva
@@ -44,38 +45,38 @@ class ReservaBuilder:
 
     def _validar_campos_requeridos(self) -> None:
         if not all([self._usuario, self._vehiculo, self._cargador, self._inicio, self._fin]):
-            raise ValidationError("Faltan campos para construir la reserva")
+            raise ValidationError(_("Faltan campos para construir la reserva"))
 
     def _validar_ventana(self) -> None:
         if self._inicio is None or self._fin is None:
-            raise ValidationError("La ventana de reserva es obligatoria")
+            raise ValidationError(_("La ventana de reserva es obligatoria"))
         if self._inicio >= self._fin:
-            raise ValidationError("La ventana de reserva es invalida")
+            raise ValidationError(_("La ventana de reserva es invalida"))
         if self._inicio <= timezone.now():
-            raise ValidationError("La reserva debe iniciar en el futuro")
+            raise ValidationError(_("La reserva debe iniciar en el futuro"))
 
     def _validar_usuario_habilitado(self) -> None:
         if (
             self._usuario.estado_cuenta != EstadoCuenta.ACTIVA
             or self._usuario.strikes_no_show >= settings.UMBRAL_BLOQUEO_NO_SHOW
         ):
-            raise ValidationError("El usuario no puede reservar por estado o no-show")
+            raise ValidationError(_("El usuario no puede reservar por estado o no-show"))
 
     def _validar_vehiculo_usuario(self) -> None:
         if self._vehiculo.usuario_id != self._usuario.id:
-            raise ValidationError("El vehiculo no pertenece al usuario")
+            raise ValidationError(_("El vehiculo no pertenece al usuario"))
 
     def _validar_estacion_y_conector(self) -> None:
         if self._inicio is None:
-            raise ValidationError("La ventana de inicio es obligatoria")
+            raise ValidationError(_("La ventana de inicio es obligatoria"))
         if not estacion_esta_abierta(self._cargador.estacion.horario, self._cargador.estacion.activa, self._inicio):
-            raise ValidationError("La estacion no estara abierta en esa franja")
+            raise ValidationError(_("La estacion no estara abierta en esa franja"))
         if self._vehiculo.tipo_conector not in self._cargador.tipos_conector:
-            raise ValidationError("El vehiculo no es compatible con el cargador")
+            raise ValidationError(_("El vehiculo no es compatible con el cargador"))
 
     def _validar_solapamiento(self) -> None:
         if self._inicio is None or self._fin is None:
-            raise ValidationError("La ventana de reserva es obligatoria")
+            raise ValidationError(_("La ventana de reserva es obligatoria"))
         estados_conflictivos = [
             EstadoReserva.PENDIENTE,
             EstadoReserva.CONFIRMADA,
@@ -88,7 +89,7 @@ class ReservaBuilder:
             ventana_fin__gt=self._inicio,
         ).exists()
         if solapa:
-            raise ConflictError("El cargador ya tiene una reserva en esa franja")
+            raise ConflictError(_("El cargador ya tiene una reserva en esa franja"))
 
     def build(self) -> Reserva:
         self._validar_campos_requeridos()

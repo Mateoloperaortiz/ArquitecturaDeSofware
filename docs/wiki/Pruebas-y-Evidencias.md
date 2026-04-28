@@ -4,7 +4,7 @@
 
 ## Que queriamos validar
 
-Nos propusimos verificar que el flujo principal de negocio cumpliera las invariantes de dominio, las transiciones de estado y la generacion de cobros. En total implementamos 14 tests que cubren desde la creacion de reservas hasta el flujo completo de una sesion de carga.
+Nos propusimos verificar que el flujo principal de negocio cumpliera las invariantes de dominio, las transiciones de estado, la generacion de cobros, los contratos de microservicios y las integraciones con adapters. En total implementamos 22 tests que cubren desde la creacion de reservas hasta el flujo completo de una sesion de carga.
 
 ## Suites implementadas
 
@@ -15,7 +15,8 @@ Nos propusimos verificar que el flujo principal de negocio cumpliera las invaria
 | `tests/test_sesion_carga.py` | Integracion de servicios | Cobro de energia + idle al finalizar sesion |
 | `tests/test_api_flujo.py` | API end-to-end | Flujo disponibilidad -> reserva -> check-in -> sesion + validaciones HTTP 400/404/409 |
 | `tests/test_payment_factory.py` | Unitaria | Seleccion de pasarela por `PAYMENT_BACKEND` (prefijo `mock-` vs `real-`) |
-| `tests/test_seed_demo_data.py` | Integracion de comando | Seed idempotente para datos demo (10 estaciones, 25 cargadores) |
+| `tests/test_seed_demo_data.py` | Integracion de comando | Seed idempotente para datos demo (10 estaciones, 26 cargadores) |
+| `tests/test_microservice_contracts.py` | Contratos Entrega 2 | System-info, estaciones, aliado, Open Charge Map, adapters inyectados y tarea de reporte |
 
 ## Cobertura funcional
 
@@ -28,6 +29,10 @@ Nos propusimos verificar que el flujo principal de negocio cumpliera las invaria
 - Errores semanticos de negocio expuestos como `400` (rango de disponibilidad y `liberado_en` invalido).
 - Prueba de estrategia de pasarela (`MOCK`/`REAL`) por prefijo de transaccion.
 - Provision reproducible de datos demo para sustentacion.
+- Contratos JSON expuestos por microservicios Flask.
+- Consumo de aliado con adapter inyectable.
+- Normalizacion de Open Charge Map via Adapter.
+- Smoke test de Celery para reporte operativo.
 
 ## Comandos de reproduccion
 
@@ -41,6 +46,7 @@ python manage.py test tests.test_no_show
 python manage.py test tests.test_sesion_carga
 python manage.py test tests.test_api_flujo
 python manage.py test tests.test_seed_demo_data
+python manage.py test tests.test_microservice_contracts
 
 # Prueba de pasarela con backend especifico
 PAYMENT_BACKEND=MOCK python manage.py test tests.test_payment_factory
@@ -51,22 +57,30 @@ python manage.py procesar_no_show
 python manage.py seed_demo_data
 ```
 
-## Verificacion ejecutada (2026-03-17)
+## Verificacion ejecutada (2026-04-28)
 
 Corrimos los tests localmente en este repositorio y todos pasaron:
 
 - `./.venv/bin/python manage.py check`
   - `System check identified no issues (0 silenced).`
 - `./.venv/bin/python manage.py test`
-  - `Found 14 test(s)`
-  - `Ran 14 tests`
+  - `Found 22 test(s)`
+  - `Ran 22 tests`
   - `OK`
   - Salida observada durante pruebas: `Reservas no-show procesadas: 1`
+- `docker compose config`
+  - Compose valido para Postgres, Redis, Django, Flask, Celery y Nginx.
+- `docker compose up -d --build`
+  - Servicios `web-bff`, `reservas-service`, `operacion-service`, `pagos-service`, `integraciones-service`, `postgres`, `redis` y `nginx` saludables.
+- `curl http://localhost/api/v1/system-info`
+  - Respuesta `200 OK` con servicios y target `aws-academy-ec2`.
+- `docker compose exec -T celery-worker celery -A cargaya inspect ping`
+  - `1 node online`.
 - `./.venv/bin/python manage.py seed_demo_data`
   - `Datos demo listos.`
   - `usuario_id=... username=demo_cargaya`
   - `Estaciones Medellín: 10`
-  - `Cargadores totales: 25`
+  - `Cargadores totales: 26`
 
 ## Riesgos y mejoras que identificamos
 

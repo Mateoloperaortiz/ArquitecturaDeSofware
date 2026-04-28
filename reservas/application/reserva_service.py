@@ -7,6 +7,7 @@ from typing import Optional
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from operacion.domain.horario import estacion_esta_abierta
 from operacion.models import Cargador
@@ -30,7 +31,7 @@ class ReservaService:
         tipo_conector: Optional[str] = None,
     ):
         if inicio >= fin:
-            raise ValidationError("El rango de disponibilidad es invalido")
+            raise ValidationError(_("El rango de disponibilidad es invalido"))
         queryset = Cargador.objects.select_related("estacion")
         if estacion_id:
             queryset = queryset.filter(estacion_id=estacion_id)
@@ -74,7 +75,7 @@ class ReservaService:
     def confirmar_reserva(self, reserva_id: int) -> Reserva:
         reserva = self._get_reserva(reserva_id)
         if reserva.estado != EstadoReserva.PENDIENTE:
-            raise ConflictError("Solo una reserva pendiente puede confirmarse")
+            raise ConflictError(_("Solo una reserva pendiente puede confirmarse"))
         reserva.estado = EstadoReserva.CONFIRMADA
         reserva.save(update_fields=["estado"])
         return reserva
@@ -82,7 +83,7 @@ class ReservaService:
     def cancelar_reserva(self, reserva_id: int) -> Reserva:
         reserva = self._get_reserva(reserva_id)
         if reserva.estado in {EstadoReserva.NO_SHOW, EstadoReserva.COMPLETADA}:
-            raise ConflictError("No se puede cancelar una reserva cerrada")
+            raise ConflictError(_("No se puede cancelar una reserva cerrada"))
         reserva.estado = EstadoReserva.CANCELADA
         reserva.save(update_fields=["estado"])
         return reserva
@@ -90,9 +91,9 @@ class ReservaService:
     def registrar_check_in(self, reserva_id: int, token: str) -> Reserva:
         reserva = self._get_reserva(reserva_id)
         if reserva.estado != EstadoReserva.CONFIRMADA:
-            raise ConflictError("Solo una reserva confirmada permite check-in")
+            raise ConflictError(_("Solo una reserva confirmada permite check-in"))
         if token != reserva.token_check_in:
-            raise ValidationError("Token de check-in invalido")
+            raise ValidationError(_("Token de check-in invalido"))
         reserva.estado = EstadoReserva.CHECKED_IN
         reserva.check_in_realizado_en = timezone.now()
         reserva.save(update_fields=["estado", "check_in_realizado_en"])
@@ -144,22 +145,22 @@ class ReservaService:
         try:
             return Usuario.objects.get(pk=usuario_id)
         except Usuario.DoesNotExist as exc:
-            raise NotFoundError("Usuario no encontrado") from exc
+            raise NotFoundError(_("Usuario no encontrado")) from exc
 
     def _get_vehiculo(self, vehiculo_id: int) -> Vehiculo:
         try:
             return Vehiculo.objects.get(pk=vehiculo_id)
         except Vehiculo.DoesNotExist as exc:
-            raise NotFoundError("Vehiculo no encontrado") from exc
+            raise NotFoundError(_("Vehiculo no encontrado")) from exc
 
     def _get_cargador(self, cargador_id: int) -> Cargador:
         try:
             return Cargador.objects.select_related("estacion").get(pk=cargador_id)
         except Cargador.DoesNotExist as exc:
-            raise NotFoundError("Cargador no encontrado") from exc
+            raise NotFoundError(_("Cargador no encontrado")) from exc
 
     def _get_reserva(self, reserva_id: int) -> Reserva:
         try:
             return Reserva.objects.get(pk=reserva_id)
         except Reserva.DoesNotExist as exc:
-            raise NotFoundError("Reserva no encontrada") from exc
+            raise NotFoundError(_("Reserva no encontrada")) from exc

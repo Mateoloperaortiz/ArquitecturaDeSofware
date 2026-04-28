@@ -1,11 +1,13 @@
-from django.test import TestCase
-from django.urls import reverse
+from django.test import RequestFactory, TestCase
 
+from shared.views import home
 
 class HomeViewTests(TestCase):
     def test_home_renderiza_panel(self):
-        response = self.client.get(reverse("home"))
+        request = RequestFactory().get("/")
+        request.LANGUAGE_CODE = "es-co"
+        response = home(request)
 
         self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, "shared/index.html")
-        self.assertContains(response, "CargaYA")
+        self.assertIn("CargaYA", response.content.decode("utf-8"))
+        self.assertIn("app-config", response.content.decode("utf-8"))

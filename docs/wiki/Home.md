@@ -4,7 +4,7 @@
 
 Desarrollamos un sistema para gestionar reservas de cargadores electricos (EV). La idea es que un usuario pueda reservar un cargador por franja horaria, hacer check-in con un token, iniciar y finalizar la sesion de carga, y que el sistema le cobre automaticamente por la energia consumida y el tiempo extra que dejo ocupado el cargador. Tambien implementamos la penalidad automatica cuando alguien reserva y no aparece.
 
-Ademas, el sistema incluye un **panel web interactivo** (wizard de 5 pasos) que permite recorrer el flujo completo de reserva desde un navegador, con mapa de estaciones, estimacion de costos y historial de cobros.
+Ademas, el sistema incluye un **panel web interactivo** (wizard de 5 pasos) que permite recorrer el flujo completo de reserva desde un navegador, con mapa de estaciones, estimacion de costos, historial de cobros, estado de microservicios e integraciones externas.
 
 Las funcionalidades principales son:
 
@@ -15,6 +15,11 @@ Las funcionalidades principales son:
 - Penalidad automatica por no-show
 - Consulta de estado de cuenta
 - Panel web con wizard interactivo y mapa de estaciones
+- Despliegue con Docker Compose en AWS Academy EC2
+- API Gateway Nginx con ruteo hacia Django y microservicios Flask
+- Redis/Celery para eventos, no-show, cache warming y reportes
+- Consumo de servicio aliado y Open Charge Map mediante adapters
+- i18n bilingue con gettext
 
 ## Mapa de paginas
 
@@ -37,12 +42,16 @@ Para cada decision o patron que documentamos, usamos esta estructura:
 
 ## Arquitectura resumida
 
-- `usuarios`: `Usuario` custom (AUTH_USER_MODEL) + `Vehiculo`.
-- `reservas`: entidad `Reserva`, `ReservaBuilder`, `ReservaService`.
-- `operacion`: `Estacion`, `Cargador`, `SesionCarga`, `SesionCargaService`, `estacion_esta_abierta()`.
-- `pagos`: `Cobro`, `CobroService`, `PasarelaPago` (ABC), `PaymentGatewayFactory`, pasarelas `MOCK/REAL`.
-- `api`: DRF con serializadores y vistas delgadas (`DisponibilidadView`, `ReservaCreateView`, `CuentaView`, etc.).
-- `shared`: enums, excepciones, utilidades (`decimalize`, `parse_iso_datetime`), panel web (vista `home`, template `index.html`, `app.js`, `app.css`), seed de datos demo.
+- `nginx`: API Gateway y punto unico de entrada en el puerto 80.
+- `web-bff`: Django/DRF para UI, i18n, fallback local y rutas no extraidas.
+- `services/reservas_service`: microservicio Flask de disponibilidad y reservas.
+- `services/operacion_service`: microservicio Flask de estaciones y sesiones.
+- `services/pagos_service`: microservicio Flask de cobros.
+- `services/integraciones_service`: microservicio Flask de system-info, aliado y Open Charge Map.
+- `postgres`: persistencia principal.
+- `redis`: broker/cache para Celery e integraciones resilientes.
+- `celery-worker` / `celery-beat`: tareas asincronas y programadas.
+- `shared`: enums, excepciones, utilidades, panel web y tareas asincronas.
 
 ## Flujo transaccional end-to-end
 
@@ -53,7 +62,7 @@ Para cada decision o patron que documentamos, usamos esta estructura:
 5. Sistema inicia sesion de carga (`POST /api/v1/sesiones/iniciar`).
 6. Sistema finaliza sesion y genera cobros de energia e idle (`POST /api/v1/sesiones/{id}/finalizar`).
 7. Cliente consulta cobros (`GET /api/v1/cobros`).
-8. Job de no-show procesa reservas vencidas y aplica penalidad (`manage.py procesar_no_show`).
+8. Celery procesa eventos de dominio, no-show vencidas, cache warming y reporte operativo.
 
 ## Convenciones de lectura
 

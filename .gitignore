@@ -18,6 +18,8 @@ venv/
 .vscode/
 .idea/
 .DS_Store
+.env
+.claude/
 
 # Test/cache
 .pytest_cache/
@@ -26,4 +28,3 @@ htmlcov/
 
 /scripts
 /.agents
-

@@ -1,98 +1,97 @@
-# API Gateway — Vision Futura
+# API Gateway y Despliegue AWS
 
 > Navegacion: [[Home]] | [[Decisiones-Arquitectura]] | [[Patrones-Usados]] | [[Diagrama-Clases]] | [[Pruebas-y-Evidencias]] | [[Diagrama-Secuencia]]
 
-> **Nota**: Esta pagina documenta una vision de escalabilidad futura, no el estado actual del sistema. Hoy CargaYA es un monolito Django y no tiene un API Gateway desplegado. Lo que describimos aca es como lo pensamos para el futuro si el proyecto creciera.
+## Estado actual
 
-## Por que pensamos en un API Gateway
+CargaYA ya no se ejecuta como un monolito puro. Para la Entrega 2 se implemento una arquitectura hibrida desplegable en AWS Academy EC2 con Docker Compose. Nginx es el punto unico de entrada y enruta cada prefijo hacia Django o hacia los microservicios Flask extraidos mediante Strangler Pattern.
 
-Un API Gateway actuaria como punto unico de entrada para todos los clientes, manejando enrutamiento, autenticacion centralizada, rate limiting y observabilidad. Aunque hoy tenemos un monolito Django, lo disenamos con principios que facilitarian adoptar un gateway en el futuro sin tener que hacer un refactor estructural grande.
-
-## Principios que ya implementamos pensando en esto
-
-| # | Principio | Como lo aplicamos en CargaYA |
-|---|---|---|
-| 1 | **Endpoints stateless** | Las vistas DRF no guardan estado en sesion; cada request es autocontenido, lo que facilita escalar horizontalmente. |
-| 2 | **Prefijo versionado** | Todas las rutas estan bajo `/api/v1/`, lo que permite agregar `/api/v2/` en el futuro sin romper clientes existentes. |
-| 3 | **Bounded contexts como microservicios potenciales** | Cada app Django (`usuarios`, `reservas`, `operacion`, `pagos`) tiene sus propios modelos, servicios y logica de dominio — si en el futuro quisieramos separarlos, la estructura ya esta lista. |
-| 4 | **Inyeccion de dependencias desacoplada** | `api/dependencies.py` centraliza la construccion del grafo de servicios; reemplazar una implementacion no requiere tocar las vistas. |
-| 5 | **Respuestas JSON con codigos HTTP semanticos** | `_error_response()` traduce `NotFoundError` → 404, `ConflictError` → 409, `ValidationError` → 400; los clientes pueden reaccionar por codigo sin parsear mensajes de error. |
-| 6 | **Configuracion externalizada** | Tarifas, umbrales y backend de pago se leen de variables de entorno (`settings.py`), lo que es compatible con Docker, K8s o cualquier orquestador. |
-| 7 | **Abstraccion de infraestructura** | `PasarelaPago` (ABC) permite cambiar la pasarela de pago sin modificar la logica de cobros, facilitando la transicion a servicios independientes. |
-
-## Como lo vemos escalando en el futuro
+## Diagrama de despliegue
 
 ```mermaid
 flowchart TB
-    subgraph Clientes
-        App[App Movil]
-        Web[App Web / Panel CargaYA]
+    User["Usuario / Navegador"] --> ElasticIp["IP elastica AWS EC2:80"]
+
+    subgraph EC2["Instancia EC2 - AWS Academy"]
+        Nginx["Nginx API Gateway"]
+        Web["web-bff\nDjango + DRF + Gunicorn"]
+        Reservas["reservas-service\nFlask + Gunicorn"]
+        Operacion["operacion-service\nFlask + Gunicorn"]
+        Pagos["pagos-service\nFlask + Gunicorn"]
+        Integraciones["integraciones-service\nFlask + Gunicorn"]
+        CeleryWorker["celery-worker"]
+        CeleryBeat["celery-beat"]
+        Redis["Redis\nBroker + cache"]
+        Postgres["PostgreSQL 16"]
     end
 
-    subgraph Gateway["API Gateway"]
-        direction TB
-        Auth[Autenticacion / JWT]
-        RL[Rate Limiting]
-        Router[Enrutamiento por prefijo]
-    end
+    Aliado["Servicio equipo aliado"] --> Integraciones
+    OCM["Open Charge Map API"] --> Integraciones
 
-    subgraph Servicios["Microservicios"]
-        direction TB
-        SvcUsuarios[Servicio Usuarios<br/>/api/v1/usuarios]
-        SvcReservas[Servicio Reservas<br/>/api/v1/reservas]
-        SvcOperacion[Servicio Operacion<br/>/api/v1/sesiones]
-        SvcPagos[Servicio Pagos<br/>/api/v1/cobros]
-    end
+    ElasticIp --> Nginx
+    Nginx --> Web
+    Nginx --> Reservas
+    Nginx --> Operacion
+    Nginx --> Pagos
+    Nginx --> Integraciones
 
-    App --> Gateway
-    Web --> Gateway
-    Auth --> RL --> Router
-    Router --> SvcUsuarios
-    Router --> SvcReservas
-    Router --> SvcOperacion
-    Router --> SvcPagos
+    Web --> Reservas
+    Web --> Operacion
+    Web --> Pagos
+    Web --> Integraciones
+
+    Reservas --> Pagos
+    Operacion --> Pagos
+
+    Web --> Postgres
+    Reservas --> Postgres
+    Operacion --> Postgres
+    Pagos --> Postgres
+    Integraciones --> Redis
+    CeleryWorker --> Redis
+    CeleryBeat --> Redis
+    CeleryWorker --> Postgres
 ```
 
-## Ruta de migracion que pensamos
+## Ruteo Nginx
 
-### Fase 1: Monolito actual (donde estamos hoy)
+| Ruta publica | Destino interno | Responsabilidad |
+| --- | --- | --- |
+| `/` | `web-bff:8000` | Panel web, i18n y BFF |
+| `/static/` | volumen `static-data` | Archivos estaticos recolectados por Django |
+| `/health` | Nginx | Health check del gateway |
+| `/api/v1/disponibilidad` | `reservas-service:5001` | Consulta de cargadores disponibles |
+| `/api/v1/reservas*` | `reservas-service:5001` | Crear, confirmar, check-in y cancelar reservas |
+| `/api/v1/estaciones` | `operacion-service:5002` | Estaciones y cargadores |
+| `/api/v1/sesiones*` | `operacion-service:5002` | Inicio y cierre de sesiones |
+| `/api/v1/cobros` | `pagos-service:5003` | Consulta de cobros |
+| `/api/v1/system-info` | `integraciones-service:5004` | Servicio JSON propio |
+| `/api/v1/integraciones/*` | `integraciones-service:5004` | Aliado y API de terceros |
 
-- Django sirve todo bajo `/api/v1/` (9 endpoints) + panel web en `/`.
-- Un solo proceso, una sola base de datos SQLite/PostgreSQL.
-- Es lo que tenemos ahora — ideal para iterar rapido y validar que el dominio funcione.
+El gateway usa el DNS interno de Docker (`127.0.0.11`) para resolver servicios por nombre y evitar quedarse con IPs obsoletas si un contenedor se recrea.
 
-### Fase 2: Gateway frontal
+## Strangler Pattern aplicado
 
-- Desplegar un API Gateway (Kong, AWS API Gateway, Nginx + Lua) delante del monolito.
-- El gateway maneja autenticacion JWT, rate limiting y logging centralizado.
-- El monolito seguiria sirviendo todos los endpoints sin cambios — solo cambia quien esta adelante.
+| Bounded context | Estado Entrega 2 | Evidencia |
+| --- | --- | --- |
+| Reservas | Extraido a Flask para rutas de disponibilidad y ciclo de reserva | `services/reservas_service/` |
+| Operacion | Extraido a Flask para estaciones y sesiones de carga | `services/operacion_service/` |
+| Pagos | Extraido a Flask para cobros y cobro interno entre servicios | `services/pagos_service/` |
+| Integraciones | Extraido a Flask para system-info, aliado y Open Charge Map | `services/integraciones_service/` |
+| UI/BFF | Permanece en Django como fachada web y fallback local de handlers | `shared/`, `api/`, `shared/service_gateway.py` |
 
-### Fase 3: Extraccion gradual
+La base de datos sigue compartida para mantener el alcance del curso controlado, pero el ruteo y los procesos ya corren como servicios independientes. Esto permite migrar hacia database-per-service en una siguiente etapa sin romper el contrato publico.
 
-- Empezar por el bounded context con menor acoplamiento (nosotros sugeriamos `pagos`).
-- El gateway enrutaria `/api/v1/cobros` al nuevo servicio; el resto seguiria en el monolito.
-- Comunicacion entre servicios via eventos o HTTP interno.
+## Comandos de despliegue
 
-### Fase 4: Servicios independientes
+```bash
+cp .env.example .env
+# Ajustar en .env: DJANGO_ALLOWED_HOSTS, DJANGO_CSRF_TRUSTED_ORIGINS,
+# ALLY_BASE_URL y OPEN_CHARGE_MAP_API_KEY.
+docker compose up -d --build
+docker compose ps
+curl http://localhost/health
+curl http://localhost/api/v1/system-info
+```
 
-- Cada bounded context correria como servicio autonomo.
-- El gateway enrutaria por prefijo y aplicaria politicas por servicio.
-- Base de datos por servicio (database-per-service pattern).
-
-## Mapeo de apps actuales a microservicios
-
-| App Django | Microservicio | Prefijo API | Responsabilidad |
-|---|---|---|---|
-| `usuarios` | Servicio Usuarios | `/api/v1/usuarios`, `/api/v1/cuenta` | Registro, autenticacion, vehiculos, estado de cuenta |
-| `reservas` | Servicio Reservas | `/api/v1/reservas`, `/api/v1/disponibilidad` | Ciclo de vida de reservas, no-show |
-| `operacion` | Servicio Operacion | `/api/v1/sesiones` | Estaciones, cargadores, sesiones de carga |
-| `pagos` | Servicio Pagos | `/api/v1/cobros` | Cobros, pasarela, reembolsos |
-| `shared` | Libreria compartida | — | Enums, excepciones, utilidades (paquete pip interno) |
-
-## Que ganariamos con el gateway
-
-- **Seguridad centralizada**: autenticacion y autorizacion en un solo punto — no hay que replicarla en cada servicio.
-- **Observabilidad**: metricas, trazas y logs unificados por request, sin instrumentar cada servicio por separado.
-- **Resiliencia**: circuit breaker y retry por servicio, manejados desde el gateway.
-- **Evolucion independiente**: cada servicio podria desplegarse a su propio ritmo sin afectar a los demas.
-- **Compatibilidad hacia atras**: el versionado de API (`/v1/`, `/v2/`) lo maneja el gateway, sin impacto en clientes existentes.
+En EC2 se usa el mismo flujo, sustituyendo `localhost` por la IP elastica asignada por AWS Academy.

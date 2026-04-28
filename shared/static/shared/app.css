@@ -723,6 +723,30 @@ button:disabled {
 
 .header-right { display: flex; align-items: center; gap: 10px; }
 
+.language-switcher select {
+  appearance: none;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  padding: 8px 12px;
+  background: var(--surface);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  backdrop-filter: blur(12px);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ── Cuenta Badge ───────────────────────────────────────────── */
 
 .cuenta-badge {
@@ -792,6 +816,65 @@ button:disabled {
 
 /* ── Historial Panel ────────────────────────────────────────── */
 
+.insights-grid {
+  max-width: 860px;
+  margin: 18px auto 0;
+  padding: 0 24px;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.insight-card {
+  background: var(--surface);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.25);
+}
+
+.insight-card__eyebrow {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--text-sub);
+  margin-bottom: 8px;
+}
+
+.insight-card h3 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.2;
+  margin-bottom: 12px;
+}
+
+.insight-card__body {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.insight-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.insight-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.insight-item__meta {
+  color: var(--text-sub);
+  font-size: 12px;
+}
+
 .historial-panel { max-width: 860px; margin: 32px auto 64px; padding: 0 24px; }
 .historial-header {
   display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;
@@ -809,5 +892,9 @@ button:disabled {
 @media (max-width: 600px) {
   .header-right { gap: 6px; }
   .cuenta-badge { display: none; }
+  .insights-grid {
+    padding: 0 16px;
+    grid-template-columns: 1fr;
+  }
   .historial-panel { padding: 0 16px; }
 }

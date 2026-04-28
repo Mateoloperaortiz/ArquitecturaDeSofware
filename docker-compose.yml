@@ -1,0 +1,222 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-cargaya}
+      POSTGRES_USER: ${DB_USER:-cargaya}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cargaya}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-cargaya} -d ${DB_NAME:-cargaya}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web-bff:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+      SERVICE_PROXY_ENABLED: 1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      reservas-service:
+        condition: service_started
+      operacion-service:
+        condition: service_started
+      pagos-service:
+        condition: service_started
+      integraciones-service:
+        condition: service_started
+    entrypoint: ["/app/docker/web-entrypoint.sh"]
+    command: ["gunicorn", "cargaya.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2"]
+    volumes:
+      - static-data:/app/staticfiles
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  reservas-service:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    entrypoint: ["/app/docker/service-entrypoint.sh"]
+    command: ["gunicorn", "services.reservas_service.app:app", "--bind", "0.0.0.0:5001", "--workers", "2"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  operacion-service:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    entrypoint: ["/app/docker/service-entrypoint.sh"]
+    command: ["gunicorn", "services.operacion_service.app:app", "--bind", "0.0.0.0:5002", "--workers", "2"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5002/health', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  pagos-service:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    entrypoint: ["/app/docker/service-entrypoint.sh"]
+    command: ["gunicorn", "services.pagos_service.app:app", "--bind", "0.0.0.0:5003", "--workers", "2"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5003/health', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  integraciones-service:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    entrypoint: ["/app/docker/service-entrypoint.sh"]
+    command: ["gunicorn", "services.integraciones_service.app:app", "--bind", "0.0.0.0:5004", "--workers", "2"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5004/health', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  celery-worker:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    entrypoint: ["/app/docker/celery-worker-entrypoint.sh"]
+
+  celery-beat:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    entrypoint: ["/app/docker/celery-beat-entrypoint.sh"]
+
+  nginx:
+    image: nginx:1.27-alpine
+    depends_on:
+      web-bff:
+        condition: service_healthy
+      reservas-service:
+        condition: service_healthy
+      operacion-service:
+        condition: service_healthy
+      pagos-service:
+        condition: service_healthy
+      integraciones-service:
+        condition: service_healthy
+    ports:
+      - "80:80"
+    volumes:
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/proxy_params:/etc/nginx/conf.d/proxy_params:ro
+      - static-data:/static:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:
+  redis-data:
+  static-data:

@@ -1,0 +1,502 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: CargaYA 2026.2\n"
+"POT-Creation-Date: 2026-04-20 00:00+0000\n"
+"PO-Revision-Date: 2026-04-20 00:00+0000\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "CargaYA — Carga tu vehículo eléctrico"
+msgstr "CargaYA — Charge your electric vehicle"
+
+msgid "Saltar al contenido"
+msgstr "Skip to content"
+
+msgid "Error HTTP {status}"
+msgstr "HTTP error {status}"
+
+msgid "Carga tu vehículo eléctrico"
+msgstr "Charge your electric vehicle"
+
+msgid "Sistema activo"
+msgstr "System active"
+
+msgid "Idioma"
+msgstr "Language"
+
+msgid "Monitoreo de arquitectura e integraciones"
+msgstr "Architecture and integrations monitoring"
+
+msgid "Arquitectura distribuida"
+msgstr "Distributed architecture"
+
+msgid "Estado del sistema"
+msgstr "System status"
+
+msgid "Cargando estado del sistema…"
+msgstr "Loading system status…"
+
+msgid "Servicio aliado"
+msgstr "Partner service"
+
+msgid "Integración B2B"
+msgstr "B2B integration"
+
+msgid "Consultando servicio aliado…"
+msgstr "Querying partner service…"
+
+msgid "Adapter externo"
+msgstr "External adapter"
+
+msgid "Consultando estaciones de terceros…"
+msgstr "Loading third-party charging stations…"
+
+msgid "Progreso del proceso"
+msgstr "Process progress"
+
+msgid "Horario"
+msgstr "Schedule"
+
+msgid "Cargador"
+msgstr "Charger"
+
+msgid "Reserva"
+msgstr "Reservation"
+
+msgid "Carga"
+msgstr "Charging"
+
+msgid "Cobro"
+msgstr "Charge"
+
+msgid "Paso 1: Elige tu horario"
+msgstr "Step 1: Choose your time window"
+
+msgid "¿Cuándo quieres cargar?"
+msgstr "When do you want to charge?"
+
+msgid "Selecciona tu ventana de tiempo y buscaremos los cargadores disponibles."
+msgstr "Choose your time window and we will search for available chargers."
+
+msgid "Ver mapa de estaciones"
+msgstr "View station map"
+
+msgid "Llegada"
+msgstr "Arrival"
+
+msgid "Salida estimada"
+msgstr "Estimated departure"
+
+msgid "Opciones avanzadas"
+msgstr "Advanced options"
+
+msgid "Estación preferida"
+msgstr "Preferred station"
+
+msgid "Cargando estaciones…"
+msgstr "Loading stations…"
+
+msgid "Tipo de conector"
+msgstr "Connector type"
+
+msgid "Cualquier tipo"
+msgstr "Any connector"
+
+msgid "Ver cargadores disponibles"
+msgstr "View available chargers"
+
+msgid "Paso 2: Elige tu cargador"
+msgstr "Step 2: Choose your charger"
+
+msgid "Elige tu punto de carga"
+msgstr "Choose your charging point"
+
+msgid "Selecciona el cargador al que llegarás."
+msgstr "Select the charger you will arrive at."
+
+msgid "Cargadores disponibles"
+msgstr "Available chargers"
+
+msgid "Buscando cargadores…"
+msgstr "Searching chargers…"
+
+msgid "Volver"
+msgstr "Back"
+
+msgid "Reservar este cargador"
+msgstr "Reserve this charger"
+
+msgid "Paso 3: Gestiona tu reserva"
+msgstr "Step 3: Manage your reservation"
+
+msgid "Tu reserva está lista"
+msgstr "Your reservation is ready"
+
+msgid "Confirma y registra tu llegada cuando estés en el cargador."
+msgstr "Confirm and register your arrival when you are at the charger."
+
+msgid "Confirmar reserva"
+msgstr "Confirm reservation"
+
+msgid "Ya llegué — Registrar Check-In"
+msgstr "I arrived — Register check-in"
+
+msgid "Cancelar reserva"
+msgstr "Cancel reservation"
+
+msgid "Conectar y cargar"
+msgstr "Plug in and charge"
+
+msgid "Paso 4: Inicia tu sesión de carga"
+msgstr "Step 4: Start your charging session"
+
+msgid "Conecta y carga"
+msgstr "Plug in and charge"
+
+msgid "Conecta el cable a tu vehículo y pulsa para iniciar la sesión."
+msgstr "Connect the cable to your vehicle and press to start the session."
+
+msgid "Listo para cargar"
+msgstr "Ready to charge"
+
+msgid "Iniciar sesión de carga"
+msgstr "Start charging session"
+
+msgid "Paso 5: Finaliza y ve tu cobro"
+msgstr "Step 5: Finish and review your charge"
+
+msgid "Finaliza tu sesión"
+msgstr "Finish your session"
+
+msgid "Ingresa la energía consumida para cerrar la sesión y ver tu cobro."
+msgstr "Enter the consumed energy to close the session and review your charge."
+
+msgid "Energía consumida"
+msgstr "Consumed energy"
+
+msgid "calculada automáticamente"
+msgstr "calculated automatically"
+
+msgid "Finalizar y ver cobro"
+msgstr "Finish and view charge"
+
+msgid "Nueva sesión de carga"
+msgstr "New charging session"
+
+msgid "Historial de cobros"
+msgstr "Charge history"
+
+msgid "Actualizar"
+msgstr "Refresh"
+
+msgid "Sin cobros registrados."
+msgstr "No charges recorded."
+
+msgid "Falta el campo \"{field}\" para construir la ruta."
+msgstr "Missing field \"{field}\" to build the route."
+
+msgid "Procesando…"
+msgstr "Processing…"
+
+msgid "Seleccionar"
+msgstr "Select"
+
+msgid "Cerrar mapa"
+msgstr "Close map"
+
+msgid "Completa este campo."
+msgstr "Complete this field."
+
+msgid "Ingresa un número válido."
+msgstr "Enter a valid number."
+
+msgid "Ingresa fecha y hora válidas."
+msgstr "Enter a valid date and time."
+
+msgid "La fecha de salida debe ser posterior a la llegada."
+msgstr "Departure time must be after arrival time."
+
+msgid "Pendiente de confirmación"
+msgstr "Pending confirmation"
+
+msgid "Confirmada"
+msgstr "Confirmed"
+
+msgid "Llegada registrada"
+msgstr "Arrival registered"
+
+msgid "Cancelada"
+msgstr "Cancelled"
+
+msgid "Expirada"
+msgstr "Expired"
+
+msgid "Activa"
+msgstr "Active"
+
+msgid "Finalizada"
+msgstr "Finished"
+
+msgid "Ultra Rápido"
+msgstr "Ultra fast"
+
+msgid "Rápido"
+msgstr "Fast"
+
+msgid "Semi-rápido"
+msgstr "Semi-fast"
+
+msgid "Estándar"
+msgstr "Standard"
+
+msgid "Estación"
+msgstr "Station"
+
+msgid "No encontramos cargadores disponibles en ese horario."
+msgstr "No chargers were found for that time window."
+
+msgid "Intenta con otro rango de tiempo."
+msgstr "Try a different time range."
+
+msgid "{count} cargador disponible"
+msgstr "{count} charger available"
+
+msgid "{count} cargadores disponibles"
+msgstr "{count} chargers available"
+
+msgid "Tarifa: %(tarifa)s COP/kWh | Idle: %(idle)s COP/min (%(gracia)s min gratis)"
+msgstr "Rate: %(tarifa)s COP/kWh | Idle: %(idle)s COP/min (%(gracia)s free min)"
+
+msgid "Reserva creada"
+msgstr "Reservation created"
+
+msgid "Referencia"
+msgstr "Reference"
+
+msgid "Estado"
+msgstr "Status"
+
+msgid "Salida"
+msgstr "Departure"
+
+msgid "Token de check-in"
+msgstr "Check-in token"
+
+msgid "Sesión en curso"
+msgstr "Session in progress"
+
+msgid "Tiempo cargando"
+msgstr "Charging time"
+
+msgid "Sesión finalizada"
+msgstr "Session finished"
+
+msgid "Resumen de cobros"
+msgstr "Charge summary"
+
+msgid "Total"
+msgstr "Total"
+
+msgid "{count} strikes"
+msgstr "{count} strikes"
+
+msgid "Sesión retomada"
+msgstr "Session resumed"
+
+msgid "Reserva activa restaurada"
+msgstr "Active reservation restored"
+
+msgid "Error al cargar el historial."
+msgstr "Could not load history."
+
+msgid "Usuario no encontrado"
+msgstr "User not found"
+
+msgid "Reserva creada exitosamente"
+msgstr "Reservation created successfully"
+
+msgid "No se pudo crear la reserva."
+msgstr "The reservation could not be created."
+
+msgid "Reserva confirmada"
+msgstr "Reservation confirmed"
+
+msgid "No se pudo confirmar la reserva."
+msgstr "The reservation could not be confirmed."
+
+msgid "Error al confirmar"
+msgstr "Error confirming reservation"
+
+msgid "Reserva cancelada"
+msgstr "Reservation cancelled"
+
+msgid "No se pudo cancelar la reserva."
+msgstr "The reservation could not be cancelled."
+
+msgid "Sesión de carga iniciada"
+msgstr "Charging session started"
+
+msgid "No se pudo iniciar la sesión."
+msgstr "The session could not be started."
+
+msgid "No se pudo finalizar la sesión."
+msgstr "The session could not be finished."
+
+msgid "Check-in exitoso"
+msgstr "Check-in successful"
+
+msgid "No se pudo registrar el check-in."
+msgstr "Check-in could not be registered."
+
+msgid "Error en check-in"
+msgstr "Check-in error"
+
+msgid "Reserva confirmada. Dirígete al punto de carga."
+msgstr "Reservation confirmed. Head to the charging point."
+
+msgid "Check-in registrado. Ya puedes conectar el cable."
+msgstr "Check-in registered. You can now plug in the cable."
+
+msgid "¿Seguro que quieres cancelar esta reserva?"
+msgstr "Are you sure you want to cancel this reservation?"
+
+msgid "Iniciando sesión…"
+msgstr "Starting session…"
+
+msgid "¡Cargando!"
+msgstr "Charging!"
+
+msgid "¡Listo para una nueva carga!"
+msgstr "Ready for a new charge!"
+
+msgid "No se pudieron cargar los cargadores."
+msgstr "Chargers could not be loaded."
+
+msgid "Cualquier estación"
+msgstr "Any station"
+
+msgid "No fue posible cargar el estado del sistema."
+msgstr "Could not load system status."
+
+msgid "La integración aliada no está disponible en este momento."
+msgstr "The partner integration is currently unavailable."
+
+msgid "No fue posible consultar Open Charge Map."
+msgstr "Could not query Open Charge Map."
+
+msgid "Datos inválidos para la operación"
+msgstr "Invalid data for this operation"
+
+msgid "Error de dominio"
+msgstr "Domain error"
+
+msgid "Faltan campos para construir la reserva"
+msgstr "Missing fields to build the reservation"
+
+msgid "La ventana de reserva es obligatoria"
+msgstr "Reservation window is required"
+
+msgid "La ventana de reserva es invalida"
+msgstr "Reservation window is invalid"
+
+msgid "La reserva debe iniciar en el futuro"
+msgstr "The reservation must start in the future"
+
+msgid "El usuario no puede reservar por estado o no-show"
+msgstr "The user cannot reserve due to account state or no-show history"
+
+msgid "El vehiculo no pertenece al usuario"
+msgstr "The vehicle does not belong to the user"
+
+msgid "La estacion no estara abierta en esa franja"
+msgstr "The station will not be open during that time slot"
+
+msgid "El vehiculo no es compatible con el cargador"
+msgstr "The vehicle is not compatible with the charger"
+
+msgid "El cargador ya tiene una reserva en esa franja"
+msgstr "The charger already has a reservation in that time slot"
+
+msgid "El rango de disponibilidad es invalido"
+msgstr "The availability range is invalid"
+
+msgid "Solo una reserva pendiente puede confirmarse"
+msgstr "Only a pending reservation can be confirmed"
+
+msgid "No se puede cancelar una reserva cerrada"
+msgstr "A closed reservation cannot be cancelled"
+
+msgid "Solo una reserva confirmada permite check-in"
+msgstr "Only a confirmed reservation allows check-in"
+
+msgid "Token de check-in invalido"
+msgstr "Invalid check-in token"
+
+msgid "Vehiculo no encontrado"
+msgstr "Vehicle not found"
+
+msgid "Cargador no encontrado"
+msgstr "Charger not found"
+
+msgid "Reserva no encontrada"
+msgstr "Reservation not found"
+
+msgid "La reserva debe estar en checked-in para iniciar sesion"
+msgstr "The reservation must be checked in before starting a session"
+
+msgid "La reserva ya tiene una sesion asociada"
+msgstr "The reservation already has an associated session"
+
+msgid "Solo una sesion iniciada puede finalizarse"
+msgstr "Only a started session can be finished"
+
+msgid "La fecha de liberacion no puede ser anterior al fin de carga"
+msgstr "Release time cannot be earlier than charging end time"
+
+msgid "Solo reservas checked-in pueden completarse"
+msgstr "Only checked-in reservations can be completed"
+
+msgid "Sesion no encontrada"
+msgstr "Session not found"
+
+msgid "Solo un cobro autorizado puede capturarse"
+msgstr "Only an authorized charge can be captured"
+
+msgid "Solo un cobro capturado puede reembolsarse"
+msgstr "Only a captured charge can be refunded"
+
+msgid "PAYMENT_BACKEND no soportado: %(backend)s"
+msgstr "Unsupported PAYMENT_BACKEND: %(backend)s"
+
+msgid "Este campo es obligatorio."
+msgstr "This field is required."
+
+msgid "Equipo aliado"
+msgstr "Partner team"
+
+msgid "Disponible"
+msgstr "Available"
+
+msgid "Degradado"
+msgstr "Degraded"
+
+msgid "Correcto"
+msgstr "OK"
+
+msgid "Sin datos"
+msgstr "No data"
+
+msgid "{count} estaciones adaptadas"
+msgstr "{count} adapted stations"
+
+msgid "Pendiente por definir"
+msgstr "Pending definition"
+
+msgid "No hay URL aliada configurada todavía; se muestra respuesta mock resiliente."
+msgstr "No partner URL is configured yet; a resilient mock response is shown."
+
+msgid "Open Charge Map"
+msgstr "Open Charge Map"

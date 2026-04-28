@@ -53,7 +53,38 @@ raise ValidationError(f"PAYMENT_BACKEND no soportado: {backend}")
 
 ---
 
-## Caso 3: Cierre de Sesion con Cobros Derivados
+## Caso 3: Consumo de Terceros con Adapter e Inversion de Dependencias
+
+- `Modulo`: `services/integraciones_service`
+- `Por que lo hicimos`: el servicio aliado y Open Charge Map tienen contratos externos que pueden cambiar. No queriamos que los handlers Flask/DRF dependieran directamente del formato externo ni de detalles de HTTP.
+- `Que hicimos`:
+  - `Adapter`: `AllyServiceAdapter` normaliza el JSON del equipo aliado.
+  - `Adapter`: `OpenChargeMapAdapter` transforma la respuesta de Open Charge Map al contrato interno (`id`, `name`, `latitud`, `longitud`, `connectors`).
+  - `DIP`: los handlers reciben `AllyServicePort` y `ChargingStationsPort`, por lo que en pruebas inyectamos adapters falsos sin tocar red.
+- `Snippet clave` (`services/integraciones_service/handlers.py`):
+
+```python
+adapter = adapter or IntegrationAdapterFactory.open_charge_map()
+stations = adapter.fetch_stations(
+    lat=lat,
+    lng=lng,
+    distance=distance,
+    max_results=max_results,
+)
+payload = {
+    "source": "open-charge-map",
+    "available": True,
+    "configuration_required": False,
+    "count": len(stations),
+    "stations": stations,
+}
+```
+
+- `Que ganamos`: el dominio y la UI consumen un contrato estable, aunque el proveedor externo tenga otro shape. Ademas, la integracion queda configurable por `.env` para AWS.
+
+---
+
+## Caso 4: Cierre de Sesion con Cobros Derivados
 
 - `Modulo`: `operacion` + `pagos`
 - `Por que lo hicimos`: al finalizar la sesion de carga hay que actualizar varios estados (sesion, reserva, cargador) y generar cobros de energia y posiblemente idle fee, todo en una sola operacion atomica. Si alguno de esos pasos falla, no queremos dejar el sistema en un estado inconsistente.
@@ -91,7 +122,7 @@ cobro_energia = self._cobro_service.generar_cobro(
 
 ---
 
-## Caso 4: API Delgada (Orquestacion)
+## Caso 5: API Delgada (Orquestacion)
 
 - `Modulo`: `api`
 - `Por que lo hicimos`: meter reglas de dominio en los endpoints DRF eleva el acoplamiento y hace que las validaciones se dupliquen. Quisimos que la capa HTTP fuera lo mas delgada posible.
@@ -115,7 +146,7 @@ return Response(ReservaSerializer(reserva).data, status=status.HTTP_201_CREATED)
 
 ---
 
-## Caso 5: Validacion de Horario de Estacion
+## Caso 6: Validacion de Horario de Estacion
 
 - `Modulo`: `operacion`
 - `Por que lo hicimos`: las estaciones tienen horarios de operacion (`apertura-cierre`) y un flag de activacion. No tenia sentido permitir reservas en franjas donde la estacion estaria cerrada. Esa logica no pertenece al modelo de Django (que solo persiste datos), ni al servicio (que orquesta), sino que es una regla pura de dominio.

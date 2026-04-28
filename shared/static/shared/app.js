@@ -3,6 +3,16 @@
      CargaYA — Step Wizard
      ═══════════════════════════════════════════════════════════════ */
 
+  const configNode = document.getElementById("app-config");
+  const config = configNode ? JSON.parse(configNode.textContent) : {};
+  const endpoints = config.endpoints || {};
+  const messages = config.messages || {};
+  const tariffs = config.tariffs || {};
+  const mapConfig = config.map || {};
+
+  const t = (key, fallback = "") => messages[key] || fallback || key;
+  const endpoint = (key, fallback) => endpoints[key] || fallback;
+
   const locale = (navigator.languages && navigator.languages[0]) || navigator.language || "es-CO";
   const dateFormatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
 
@@ -12,6 +22,8 @@
 
   const AppState = {
     searchParams: null,
+    stations: [],
+    thirdPartyStations: [],
     cargadoresDisponibles: [],
     selectedCargadorId: null,
     selectedConnector: "",
@@ -63,25 +75,25 @@
     template.replace(/\{(\w+)\}/g, (_, key) => {
       const value = payload[key];
       if (value === undefined || value === null || value === "")
-        throw new Error(`Falta el campo "${key}" para construir la ruta.`);
+        throw new Error((t("missingFieldRoute", 'Falta el campo "{field}" para construir la ruta.')).replace("{field}", key));
       delete payload[key];
       return encodeURIComponent(String(value));
     });
 
   const formatDateTime = (iso) => {
-    if (!iso) return "—";
+    if (!iso) return t("dash", "—");
     try { return dateFormatter.format(new Date(iso)); } catch { return iso; }
   };
 
   const estadoLabel = (estado) => {
     const map = {
-      PENDIENTE: "Pendiente de confirmación",
-      CONFIRMADA: "Confirmada",
-      CHECKED_IN: "Llegada registrada",
-      CANCELADA: "Cancelada",
-      EXPIRADA: "Expirada",
-      ACTIVA: "Activa",
-      FINALIZADA: "Finalizada",
+      PENDIENTE: t("estadoPendiente", "Pendiente de confirmación"),
+      CONFIRMADA: t("estadoConfirmada", "Confirmada"),
+      CHECKED_IN: t("estadoCheckedIn", "Llegada registrada"),
+      CANCELADA: t("estadoCancelada", "Cancelada"),
+      EXPIRADA: t("estadoExpirada", "Expirada"),
+      ACTIVA: t("estadoActiva", "Activa"),
+      FINALIZADA: t("estadoFinalizada", "Finalizada"),
     };
     return map[estado] || estado;
   };
@@ -107,7 +119,7 @@
 
   const requestJson = async (method, endpoint, payload) => {
     const options = { method, headers: { Accept: "application/json" } };
-    let url = `/api/v1${endpoint}`;
+    let url = endpoint;
 
     if (method === "GET") {
       const params = new URLSearchParams();
@@ -125,9 +137,10 @@
     const body = isJson ? await response.json() : await response.text();
 
     if (!response.ok) {
-      const detail = (isJson && (body.error || body.detail))
-        || (typeof body === "string" ? body : `Error HTTP ${response.status}`);
-      const err = new Error(detail || `Error HTTP ${response.status}`);
+      const httpError = t("httpError", "Error HTTP {status}").replace("{status}", response.status);
+      const detail = (isJson && (body.message || body.error || body.detail))
+        || (typeof body === "string" ? body : httpError);
+      const err = new Error(detail || httpError);
       err.status = response.status;
       err.payload = body;
       throw err;
@@ -157,7 +170,7 @@
     const end = form.querySelector('[data-validate="fin"]');
     if (start && end && start.value && end.value) {
       if (new Date(start.value) >= new Date(end.value)) {
-        setError(end, "La fecha de salida debe ser posterior a la llegada.");
+        setError(end, t("validationDateRange", "La fecha de salida debe ser posterior a la llegada."));
         return false;
       }
     }
@@ -172,17 +185,17 @@
       clearError(f);
       const raw = f.value.trim();
       if (f.required && !raw) {
-        setError(f, "Completa este campo.");
+        setError(f, t("validationRequired", "Completa este campo."));
         if (!first) first = f;
         continue;
       }
       if (!raw) continue;
       if (f.type === "number" && Number.isNaN(Number(raw))) {
-        setError(f, "Ingresa un número válido.");
+        setError(f, t("validationNumber", "Ingresa un número válido."));
         if (!first) first = f;
       }
       if (f.type === "datetime-local" && !toIsoDateTime(raw)) {
-        setError(f, "Ingresa fecha y hora válidas.");
+        setError(f, t("validationDateTime", "Ingresa fecha y hora válidas."));
         if (!first) first = f;
       }
     }
@@ -203,7 +216,7 @@
     if (loading) {
       btn.dataset.orig = btn.innerHTML;
       btn.disabled = true;
-      const label = btn.dataset.loadingLabel || "Procesando…";
+      const label = btn.dataset.loadingLabel || t("processing", "Procesando…");
       btn.innerHTML = `<i class="ph ph-circle-notch ph-spin"></i> ${label}`;
     } else {
       btn.disabled = false;
@@ -277,12 +290,12 @@
     card.style.animationDelay = `${idx * 0.07}s`;
 
     const potencia = cargador.potencia_kw ? `${parseFloat(cargador.potencia_kw)} kW` : "";
-    const speed = parseFloat(cargador.potencia_kw) >= 100 ? "Ultra Rápido"
-                : parseFloat(cargador.potencia_kw) >= 50  ? "Rápido"
-                : parseFloat(cargador.potencia_kw) >= 22  ? "Semi-rápido"
-                : "Estándar";
+    const speed = parseFloat(cargador.potencia_kw) >= 100 ? t("speedUltra", "Ultra Rápido")
+                : parseFloat(cargador.potencia_kw) >= 50  ? t("speedFast", "Rápido")
+                : parseFloat(cargador.potencia_kw) >= 22  ? t("speedMid", "Semi-rápido")
+                : t("speedStandard", "Estándar");
     const connectors = Array.isArray(cargador.tipos_conector) ? cargador.tipos_conector : [];
-    const stationName = cargador.estacion_nombre || `Estación ${cargador.estacion_id}`;
+    const stationName = cargador.estacion_nombre || `${t("stationFallback", "Estación")} ${cargador.estacion_id}`;
 
     const connectorsHtml = connectors
       .map((c) => `<span class="connector-chip">${c}</span>`)
@@ -311,7 +324,7 @@
       grid.innerHTML = `
         <div class="charger-card charger-card--empty">
           <i class="ph ph-plug-charging"></i>
-          No encontramos cargadores disponibles en ese horario.<br>Intenta con otro rango de tiempo.
+          ${t("noChargersTitle", "No encontramos cargadores disponibles en ese horario.")}<br>${t("noChargersHint", "Intenta con otro rango de tiempo.")}
         </div>`;
       return;
     }
@@ -330,12 +343,13 @@
     const durationH = (new Date(fin) - new Date(inicio)) / 3_600_000;
     if (durationH <= 0) { card.hidden = true; return; }
     const estimatedKwh = (potenciaKw * durationH).toFixed(1);
-    const estimatedCop = Math.round(potenciaKw * durationH * 1200).toLocaleString("es-CO");
+    const tarifaKwh = Number(tariffs.kwh || 1200);
+    const estimatedCop = Math.round(potenciaKw * durationH * tarifaKwh).toLocaleString(locale);
     card.innerHTML = `
       <div class="cost-estimate-inner">
         <i class="ph-fill ph-lightning"></i>
         <span class="cost-estimate-main">~${estimatedKwh} kWh &nbsp;•&nbsp; ~$${estimatedCop} COP</span>
-        <span class="cost-estimate-sub">Tarifa: 1,200 COP/kWh &nbsp;|&nbsp; Idle: 250 COP/min (5 min gratis)</span>
+        <span class="cost-estimate-sub">${t("estimateLabel", "Tarifa: 1,200 COP/kWh | Idle: 250 COP/min (5 min gratis)")}</span>
       </div>
     `;
     card.hidden = false;
@@ -387,7 +401,7 @@
       } else if (f.type === "amount") {
         valueHtml = `<div class="result-field__amount">${f.value}</div>`;
       } else {
-        valueHtml = `<div class="result-field__value">${f.value ?? "—"}</div>`;
+        valueHtml = `<div class="result-field__value">${f.value ?? t("dash", "—")}</div>`;
       }
       return `<div class="result-field${f.full ? " result-field--full" : ""}">
         <div class="result-field__label">${f.label}</div>
@@ -409,15 +423,15 @@
   };
 
   const buildReservaCard = (reserva) => buildResultCard({
-    title: "Reserva creada",
-    subtitle: `Referencia #${reserva.id}`,
+    title: t("reservationCreated", "Reserva creada"),
+    subtitle: `${t("referenceLabel", "Referencia")} #${reserva.id}`,
     tone: "success",
     fields: [
-      { label: "Estado", value: estadoLabel(reserva.estado) },
-      { label: "Llegada", value: formatDateTime(reserva.ventana_inicio) },
-      { label: "Salida", value: formatDateTime(reserva.ventana_fin) },
-      { label: "Cargador", value: `#${reserva.cargador_id}` },
-      { label: "Token de check-in", value: reserva.token_check_in, type: "token", full: true },
+      { label: t("fieldStatus", "Estado"), value: estadoLabel(reserva.estado) },
+      { label: t("fieldArrival", "Llegada"), value: formatDateTime(reserva.ventana_inicio) },
+      { label: t("fieldDeparture", "Salida"), value: formatDateTime(reserva.ventana_fin) },
+      { label: t("fieldCharger", "Cargador"), value: `#${reserva.cargador_id}` },
+      { label: t("fieldCheckinToken", "Token de check-in"), value: reserva.token_check_in, type: "token", full: true },
     ],
   });
 
@@ -428,12 +442,12 @@
       <div class="result-card__header">
         <div class="result-card__icon"><i class="ph-fill ph-lightning"></i></div>
         <div>
-          <div class="result-card__title">Sesión en curso</div>
-          <div class="result-card__subtitle">Sesión #${sesion.id}</div>
+          <div class="result-card__title">${t("sessionRunning", "Sesión en curso")}</div>
+          <div class="result-card__subtitle">${t("referenceLabel", "Referencia")} #${sesion.id}</div>
         </div>
       </div>
       <div class="session-timer-block">
-        <div class="session-timer-label">Tiempo cargando</div>
+        <div class="session-timer-label">${t("sessionChargingTime", "Tiempo cargando")}</div>
         <div class="session-timer" id="session-timer">00:00:00</div>
       </div>
     `;
@@ -489,9 +503,9 @@
 
     const itemsHtml = cobros.map((c) => `
       <div class="cobro-item">
-        <span class="cobro-chip ${chipClass(c.tipo || c.concepto)}">${c.tipo || c.concepto || "Cobro"}</span>
+        <span class="cobro-chip ${chipClass(c.tipo || c.concepto)}">${c.tipo || c.concepto || t("fieldCharge", "Cobro")}</span>
         <span class="cobro-item__desc">${c.descripcion || ""}</span>
-        <span class="cobro-item__amount">${c.monto != null ? `$${Number(c.monto).toFixed(2)}` : "—"}</span>
+        <span class="cobro-item__amount">${c.monto != null ? `$${Number(c.monto).toFixed(2)}` : t("dash", "—")}</span>
       </div>
     `).join("");
 
@@ -501,16 +515,16 @@
       <div class="result-card__header">
         <div class="result-card__icon"><i class="ph-fill ph-receipt"></i></div>
         <div>
-          <div class="result-card__title">Sesión finalizada</div>
-          <div class="result-card__subtitle">Resumen de cobros</div>
+          <div class="result-card__title">${t("billingFinished", "Sesión finalizada")}</div>
+          <div class="result-card__subtitle">${t("billingSummary", "Resumen de cobros")}</div>
         </div>
       </div>
       ${cobros.length ? `
         <div class="billing-list">${itemsHtml}</div>
         <div class="billing-total">
-          <span>Total</span>
+          <span>${t("billingTotal", "Total")}</span>
           <span class="billing-total-amount">$${total.toFixed(2)}</span>
-        </div>` : `<p style="color:var(--text-muted);font-size:14px;margin-top:12px;">Sin cobros registrados.</p>`}
+        </div>` : `<p style="color:var(--text-muted);font-size:14px;margin-top:12px;">${t("billingEmpty", "Sin cobros registrados.")}</p>`}
     `;
     return card;
   };
@@ -561,14 +575,14 @@
         if (field) field.value = data.sesionId;
         startSessionTimer();
         navigateTo(5);
-        showToast("Sesión retomada", "success");
+        showToast(t("sessionResumed", "Sesión retomada"), "success");
       } else if (data.reservaId) {
         ["btn-confirmar", "btn-checkin", "btn-cancelar"].forEach((id) => {
           const b = document.getElementById(id);
           if (b) b.disabled = false;
         });
         navigateTo(3);
-        showToast("Reserva activa restaurada", "success");
+        showToast(t("reservationRestored", "Reserva activa restaurada"), "success");
       }
     } catch {}
   };
@@ -590,7 +604,7 @@
 
   const fetchCuenta = async () => {
     try {
-      const result = await requestJson("GET", "/cuenta", {});
+      const result = await requestJson("GET", endpoint("cuenta", "/api/v1/cuenta"), {});
       const badge = document.getElementById("cuenta-badge");
       if (!badge) return;
       const { estado_cuenta, strikes_no_show } = result.payload;
@@ -598,7 +612,8 @@
         ? (strikes_no_show >= 2 ? "cuenta-badge--warn" : "cuenta-badge--ok")
         : "cuenta-badge--bad";
       badge.className = `cuenta-badge ${toneClass}`;
-      badge.innerHTML = `<i class="ph-fill ph-lightning"></i> ${estado_cuenta} &nbsp;•&nbsp; ${strikes_no_show} strikes`;
+      const strikes = t("accountStrikes", "{count} strikes").replace("{count}", strikes_no_show);
+      badge.innerHTML = `<i class="ph-fill ph-lightning"></i> ${estado_cuenta} &nbsp;•&nbsp; ${strikes}`;
       badge.hidden = false;
     } catch {}
   };
@@ -615,21 +630,143 @@
       return "";
     };
     try {
-      const result = await requestJson("GET", "/cobros", {});
+      const result = await requestJson("GET", endpoint("cobros", "/api/v1/cobros"), {});
       const cobros = result.payload;
       if (!Array.isArray(cobros) || cobros.length === 0) {
-        list.innerHTML = '<p class="historial-empty">Sin cobros registrados.</p>';
+        list.innerHTML = `<p class="historial-empty">${t("billingEmpty", "Sin cobros registrados.")}</p>`;
         return;
       }
       list.innerHTML = cobros.map((c) => `
         <div class="cobro-item">
-          <span class="cobro-chip ${chipClass(c.tipo || c.concepto)}">${c.tipo || c.concepto || "Cobro"}</span>
+          <span class="cobro-chip ${chipClass(c.tipo || c.concepto)}">${c.tipo || c.concepto || t("fieldCharge", "Cobro")}</span>
           <span class="cobro-item__desc">${c.descripcion || ""}</span>
-          <span class="cobro-item__amount">${c.monto != null ? `$${Number(c.monto).toFixed(2)}` : "—"}</span>
+          <span class="cobro-item__amount">${c.monto != null ? `$${Number(c.monto).toFixed(2)}` : t("dash", "—")}</span>
         </div>
       `).join("");
     } catch {
-      list.innerHTML = '<p class="historial-empty">Error al cargar el historial.</p>';
+      list.innerHTML = `<p class="historial-empty">${t("historyLoadError", "Error al cargar el historial.")}</p>`;
+    }
+  };
+
+  const populateStationSelect = (stations) => {
+    const stationSelect = document.getElementById("disp-estacion");
+    if (!stationSelect) return;
+    stationSelect.innerHTML = "";
+    const anyOption = document.createElement("option");
+    anyOption.value = "";
+    anyOption.textContent = t("stationAny", "Cualquier estación");
+    stationSelect.appendChild(anyOption);
+
+    stations.forEach((station) => {
+      const option = document.createElement("option");
+      option.value = station.id;
+      option.textContent = `${station.nombre} — ${station.ubicacion}`;
+      stationSelect.appendChild(option);
+    });
+  };
+
+  const fetchStations = async () => {
+    try {
+      const result = await requestJson("GET", endpoint("estaciones", "/api/v1/estaciones"), {});
+      AppState.stations = Array.isArray(result.payload) ? result.payload : [];
+      populateStationSelect(AppState.stations);
+    } catch {
+      populateStationSelect([]);
+    }
+  };
+
+  const renderSystemInfo = (payload) => {
+    const panel = document.getElementById("system-info-panel");
+    if (!panel) return;
+    const services = Array.isArray(payload.services) ? payload.services : [];
+    if (!services.length) {
+      panel.innerHTML = `<p class="historial-empty">${t("systemInfoUnavailable", "No fue posible cargar el estado del sistema.")}</p>`;
+      return;
+    }
+    panel.innerHTML = `
+      <div class="insight-list">
+        ${services.map((service) => `
+          <div class="insight-item">
+            <div>
+              <strong>${service.name}</strong>
+              <div class="insight-item__meta">${service.url || ""}</div>
+            </div>
+            <span>${service.status}</span>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  };
+
+  const fetchSystemInfo = async () => {
+    try {
+      const result = await requestJson("GET", endpoint("systemInfo", "/api/v1/system-info"), {});
+      renderSystemInfo(result.payload);
+    } catch {
+      renderSystemInfo({ services: [] });
+    }
+  };
+
+  const renderAlly = (payload) => {
+    const panel = document.getElementById("ally-panel");
+    if (!panel) return;
+    panel.innerHTML = `
+      <div class="insight-list">
+        <div class="insight-item">
+          <div>
+            <strong>${payload.team || t("allyTeamFallback", "Equipo aliado")}</strong>
+            <div class="insight-item__meta">${payload.source || ""}</div>
+          </div>
+          <span>${payload.available ? t("statusAvailable", "Disponible") : t("statusDegraded", "Degradado")}</span>
+        </div>
+        <div class="insight-item">
+          <div>${typeof payload.summary === "string" ? payload.summary : JSON.stringify(payload.summary || {})}</div>
+        </div>
+      </div>
+    `;
+  };
+
+  const fetchAlly = async () => {
+    try {
+      const result = await requestJson("GET", endpoint("ally", "/api/v1/integraciones/aliado"), {});
+      renderAlly(result.payload);
+    } catch {
+      renderAlly({ team: t("allyTeamFallback", "Equipo aliado"), source: "ally-service", available: false, summary: t("allyUnavailable", "La integración aliada no está disponible en este momento.") });
+    }
+  };
+
+  const renderOpenChargeMap = (payload) => {
+    const panel = document.getElementById("ocm-panel");
+    if (!panel) return;
+    const stations = Array.isArray(payload.stations) ? payload.stations : [];
+    AppState.thirdPartyStations = stations;
+    panel.innerHTML = `
+      <div class="insight-list">
+        <div class="insight-item">
+          <div>
+            <strong>${t("openChargeMapName", "Open Charge Map")}</strong>
+            <div class="insight-item__meta">${t("ocmStationsAdapted", "{count} estaciones adaptadas").replace("{count}", payload.count || 0)}</div>
+          </div>
+          <span>${stations.length ? t("statusOk", "Correcto") : t("statusEmpty", "Sin datos")}</span>
+        </div>
+        ${stations.slice(0, 2).map((station) => `
+          <div class="insight-item">
+            <div>
+              <strong>${station.name}</strong>
+              <div class="insight-item__meta">${station.address || ""}</div>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+  };
+
+  const fetchOpenChargeMap = async () => {
+    try {
+      const result = await requestJson("GET", endpoint("openChargeMap", "/api/v1/integraciones/open-charge-map"), {});
+      renderOpenChargeMap(result.payload);
+    } catch {
+      renderOpenChargeMap({ count: 0, stations: [] });
     }
   };
 
@@ -642,18 +779,12 @@
     const mapEl = document.getElementById("station-map");
     if (!mapEl || typeof L === "undefined") return;
 
-    mapInstance = L.map(mapEl).setView([6.2442, -75.5812], 12);
+    mapInstance = L.map(mapEl).setView([mapConfig.lat || 6.2442, mapConfig.lng || -75.5812], mapConfig.zoom || 12);
     L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
       subdomains: "abcd",
       maxZoom: 19,
     }).addTo(mapInstance);
-
-    let stations = [];
-    try {
-      const dataEl = document.getElementById("station-data");
-      if (dataEl) stations = JSON.parse(dataEl.textContent);
-    } catch {}
 
     const stationSelect = document.getElementById("disp-estacion");
 
@@ -662,11 +793,13 @@
       const el = document.getElementById("station-map");
       if (el) el.hidden = true;
       const btn = document.getElementById("btn-toggle-map");
-      if (btn) btn.innerHTML = '<i class="ph ph-map-trifold"></i> Ver mapa de estaciones';
+      if (btn) btn.innerHTML = `<i class="ph ph-map-trifold"></i> ${t("showStationMap", "Ver mapa de estaciones")}`;
     };
 
-    stations.forEach((station) => {
-      const marker = L.circleMarker([station.lat, station.lng], {
+    AppState.stations
+      .filter((station) => station.latitud != null && station.longitud != null)
+      .forEach((station) => {
+      const marker = L.circleMarker([station.latitud, station.longitud], {
         radius: 10,
         color: "#22D3EE",
         fillColor: "#22D3EE",
@@ -683,10 +816,23 @@
       }
 
       const selectBtn = optionValue
-        ? `<button onclick="window.__selectMapStation('${optionValue}')" style="margin-top:6px;padding:4px 10px;background:#22D3EE;color:#000;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;">Seleccionar</button>`
+        ? `<button onclick="window.__selectMapStation('${optionValue}')" style="margin-top:6px;padding:4px 10px;background:#22D3EE;color:#000;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;">${t("selectButton", "Seleccionar")}</button>`
         : "";
       marker.bindPopup(`<b>${station.nombre}</b><br>${selectBtn}`);
     });
+
+    AppState.thirdPartyStations
+      .filter((station) => station.latitud != null && station.longitud != null)
+      .forEach((station) => {
+        const marker = L.circleMarker([station.latitud, station.longitud], {
+          radius: 8,
+          color: "#4ADE80",
+          fillColor: "#4ADE80",
+          fillOpacity: 0.65,
+          weight: 2,
+        }).addTo(mapInstance);
+        marker.bindPopup(`<b>${station.name}</b><br>${station.address || ""}`);
+      });
   };
 
   const toggleMap = () => {
@@ -696,9 +842,9 @@
     const isHidden = mapEl.hidden;
     mapEl.hidden = !isHidden;
     if (!isHidden) {
-      if (btn) btn.innerHTML = '<i class="ph ph-map-trifold"></i> Ver mapa de estaciones';
+      if (btn) btn.innerHTML = `<i class="ph ph-map-trifold"></i> ${t("showStationMap", "Ver mapa de estaciones")}`;
     } else {
-      if (btn) btn.innerHTML = '<i class="ph ph-x"></i> Cerrar mapa';
+      if (btn) btn.innerHTML = `<i class="ph ph-x"></i> ${t("hideStationMap", "Cerrar mapa")}`;
       initMap();
       if (mapInstance) setTimeout(() => mapInstance.invalidateSize(), 50);
     }
@@ -718,18 +864,20 @@
     setButtonLoading("btn-buscar", true);
     document.getElementById("charger-grid").innerHTML = `
       <div class="charger-card charger-card--loading">
-        <i class="ph ph-circle-notch ph-spin"></i> Buscando cargadores…
+        <i class="ph ph-circle-notch ph-spin"></i> ${t("searchingChargers", "Buscando cargadores…")}
       </div>`;
 
     try {
-      const result = await requestJson("GET", "/disponibilidad", payload);
+      const result = await requestJson("GET", endpoint("disponibilidad", "/api/v1/disponibilidad"), payload);
       AppState.cargadoresDisponibles = result.payload;
       navigateTo(2);
       renderChargerGrid(result.payload);
       const count = Array.isArray(result.payload) ? result.payload.length : 0;
-      showToast(`${count} cargador${count !== 1 ? "es" : ""} disponible${count !== 1 ? "s" : ""}`, "success");
+      const availabilityKey = count === 1 ? "chargerAvailable" : "chargersAvailable";
+      const availabilityFallback = count === 1 ? "{count} cargador disponible" : "{count} cargadores disponibles";
+      showToast(t(availabilityKey, availabilityFallback).replace("{count}", count), "success");
     } catch (err) {
-      showToast(err.message || "No se pudieron cargar los cargadores.", "error");
+      showToast(err.message || t("chargerLoadError", "No se pudieron cargar los cargadores."), "error");
     } finally {
       setButtonLoading("btn-buscar", false);
     }
@@ -750,7 +898,7 @@
     };
 
     try {
-      const result = await requestJson("POST", "/reservas", payload);
+      const result = await requestJson("POST", endpoint("reservas", "/api/v1/reservas"), payload);
       const reserva = result.payload;
       AppState.reservaId = reserva.id;
       AppState.tokenCheckIn = reserva.token_check_in;
@@ -768,9 +916,9 @@
 
       saveState();
       navigateTo(3);
-      showToast("Reserva creada exitosamente", "success");
+      showToast(t("reservationCreatedToast", "Reserva creada exitosamente"), "success");
     } catch (err) {
-      showToast(err.message || "No se pudo crear la reserva.", "error");
+      showToast(err.message || t("reservationCreateError", "No se pudo crear la reserva."), "error");
     } finally {
       setButtonLoading("btn-reservar", false);
     }
@@ -780,16 +928,16 @@
   const handleConfirmar = async () => {
     setButtonLoading("btn-confirmar", true);
     try {
-      const result = await requestJson("POST", `/reservas/${AppState.reservaId}/confirmar`, {});
+      const result = await requestJson("POST", `${endpoint("reservas", "/api/v1/reservas")}/${AppState.reservaId}/confirmar`, {});
       AppState.reservaEstado = result.payload.estado;
       saveState();
-      renderStep3Feedback("Reserva confirmada. Dirígete al punto de carga.", "success");
+      renderStep3Feedback(t("reservationConfirmedFeedback", "Reserva confirmada. Dirígete al punto de carga."), "success");
       const sesionBtn = document.getElementById("btn-ir-sesion");
       if (sesionBtn) sesionBtn.disabled = false;
-      showToast("Reserva confirmada", "success");
+      showToast(t("reservationConfirmedToast", "Reserva confirmada"), "success");
     } catch (err) {
-      renderStep3Feedback(err.message || "No se pudo confirmar la reserva.", "error");
-      showToast(err.message || "Error al confirmar", "error");
+      renderStep3Feedback(err.message || t("reservationConfirmError", "No se pudo confirmar la reserva."), "error");
+      showToast(err.message || t("reservationConfirmToastError", "Error al confirmar"), "error");
     } finally {
       setButtonLoading("btn-confirmar", false);
     }
@@ -799,18 +947,18 @@
   const handleCheckIn = async () => {
     setButtonLoading("btn-checkin", true);
     try {
-      const result = await requestJson("POST", `/reservas/${AppState.reservaId}/check-in`, {
+      const result = await requestJson("POST", `${endpoint("reservas", "/api/v1/reservas")}/${AppState.reservaId}/check-in`, {
         token_check_in: AppState.tokenCheckIn,
       });
       AppState.reservaEstado = result.payload.estado;
       saveState();
-      renderStep3Feedback("Check-in registrado. Ya puedes conectar el cable.", "success");
+      renderStep3Feedback(t("checkinFeedback", "Check-in registrado. Ya puedes conectar el cable."), "success");
       const sesionBtn = document.getElementById("btn-ir-sesion");
       if (sesionBtn) sesionBtn.disabled = false;
-      showToast("Check-in exitoso", "success");
+      showToast(t("checkinToast", "Check-in exitoso"), "success");
     } catch (err) {
-      renderStep3Feedback(err.message || "No se pudo registrar el check-in.", "error");
-      showToast(err.message || "Error en check-in", "error");
+      renderStep3Feedback(err.message || t("checkinError", "No se pudo registrar el check-in."), "error");
+      showToast(err.message || t("checkinToastError", "Error en check-in"), "error");
     } finally {
       setButtonLoading("btn-checkin", false);
     }
@@ -818,18 +966,18 @@
 
   // Step 3c → cancel
   const handleCancelar = async () => {
-    if (!window.confirm("¿Seguro que quieres cancelar esta reserva?")) return;
+    if (!window.confirm(t("confirmCancel", "¿Seguro que quieres cancelar esta reserva?"))) return;
     setButtonLoading("btn-cancelar", true);
     try {
-      await requestJson("POST", `/reservas/${AppState.reservaId}/cancelar`, {});
+      await requestJson("POST", `${endpoint("reservas", "/api/v1/reservas")}/${AppState.reservaId}/cancelar`, {});
       AppState.reservaId = null;
       AppState.tokenCheckIn = null;
       AppState.reservaEstado = null;
       localStorage.removeItem(STORAGE_KEY);
-      showToast("Reserva cancelada", "success");
+      showToast(t("reservationCancelledToast", "Reserva cancelada"), "success");
       navigateTo(1);
     } catch (err) {
-      showToast(err.message || "No se pudo cancelar la reserva.", "error");
+      showToast(err.message || t("reservationCancelError", "No se pudo cancelar la reserva."), "error");
     } finally {
       setButtonLoading("btn-cancelar", false);
     }
@@ -839,11 +987,11 @@
   const handleIniciarSesion = async () => {
     const visual = document.getElementById("charge-visual");
     if (visual) visual.dataset.state = "loading";
-    if (visual) visual.querySelector(".charge-label").textContent = "Iniciando sesión…";
+    if (visual) visual.querySelector(".charge-label").textContent = t("startingSession", "Iniciando sesión…");
 
     setButtonLoading("btn-iniciar-sesion", true);
     try {
-      const result = await requestJson("POST", "/sesiones/iniciar", { reserva_id: AppState.reservaId });
+      const result = await requestJson("POST", endpoint("sesionesIniciar", "/api/v1/sesiones/iniciar"), { reserva_id: AppState.reservaId });
       const sesion = result.payload;
       AppState.sesionId = sesion.id;
 
@@ -856,16 +1004,16 @@
       slot.replaceWith(card);
 
       if (visual) visual.dataset.state = "charging";
-      if (visual) visual.querySelector(".charge-label").textContent = "¡Cargando!";
+      if (visual) visual.querySelector(".charge-label").textContent = t("charging", "¡Cargando!");
 
       startSessionTimer();
       saveState();
-      showToast("Sesión de carga iniciada", "success");
+      showToast(t("sessionStartedToast", "Sesión de carga iniciada"), "success");
       setTimeout(() => navigateTo(5), 1600);
     } catch (err) {
       if (visual) visual.dataset.state = "idle";
-      if (visual) visual.querySelector(".charge-label").textContent = "Listo para cargar";
-      showToast(err.message || "No se pudo iniciar la sesión.", "error");
+      if (visual) visual.querySelector(".charge-label").textContent = t("readyToCharge", "Listo para cargar");
+      showToast(err.message || t("sessionStartError", "No se pudo iniciar la sesión."), "error");
     } finally {
       setButtonLoading("btn-iniciar-sesion", false);
     }
@@ -881,7 +1029,7 @@
     setButtonLoading("btn-finalizar", true);
 
     try {
-      const result = await requestJson("POST", `/sesiones/${AppState.sesionId}/finalizar`, payload);
+      const result = await requestJson("POST", `${endpoint("sesionesBase", "/api/v1/sesiones")}/${AppState.sesionId}/finalizar`, payload);
       AppState.cobros = result.payload.cobros || [];
 
       const slot = document.getElementById("billing-result");
@@ -898,9 +1046,9 @@
 
       form.hidden = true;
 
-      showToast("Sesión finalizada", "success");
+      showToast(t("sessionFinishedToast", "Sesión finalizada"), "success");
     } catch (err) {
-      showToast(err.message || "No se pudo finalizar la sesión.", "error");
+      showToast(err.message || t("sessionFinishError", "No se pudo finalizar la sesión."), "error");
     } finally {
       setButtonLoading("btn-finalizar", false);
     }
@@ -945,7 +1093,7 @@
 
     // Reset charger grid
     const grid = document.getElementById("charger-grid");
-    if (grid) grid.innerHTML = `<div class="charger-card charger-card--loading"><i class="ph ph-circle-notch ph-spin"></i> Buscando cargadores…</div>`;
+    if (grid) grid.innerHTML = `<div class="charger-card charger-card--loading"><i class="ph ph-circle-notch ph-spin"></i> ${t("searchingChargers", "Buscando cargadores…")}</div>`;
 
     // Reset step 3 slots
     const reservaSlot = document.getElementById("reserva-result-card");
@@ -959,7 +1107,7 @@
 
     // Reset step 4 visual
     const visual = document.getElementById("charge-visual");
-    if (visual) { visual.dataset.state = "idle"; visual.querySelector(".charge-label").textContent = "Listo para cargar"; }
+    if (visual) { visual.dataset.state = "idle"; visual.querySelector(".charge-label").textContent = t("readyToCharge", "Listo para cargar"); }
 
     // Reset step 5 slots
     const sesionSlot = document.getElementById("sesion-active-card");
@@ -970,7 +1118,7 @@
     if (restart) restart.hidden = true;
 
     navigateTo(1);
-    showToast("¡Listo para una nueva carga!", "success");
+    showToast(t("newSessionReady", "¡Listo para una nueva carga!"), "success");
   };
 
   /* ── Initialization ─────────────────────────────────────────── */
@@ -980,6 +1128,10 @@
     initDateDefaults();
     initConnectorPicker();
 
+    fetchStations();
+    fetchSystemInfo();
+    fetchAlly();
+    fetchOpenChargeMap();
     fetchCuenta();
     fetchHistorial();
 

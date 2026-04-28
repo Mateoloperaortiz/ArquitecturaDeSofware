@@ -1,12 +1,39 @@
-# CargaYA - Nucleo de Negocio (Django + DRF)
+# CargaYA - Arquitectura Hibrida Django + Flask + Nginx
 
-Plataforma de reservas de cargadores para vehiculos electricos (EV), con service layer, builder, factory, validacion de horarios y panel web interactivo. Desarrollada como proyecto de Arquitectura de Software, modularizada por bounded context.
+Plataforma de reservas de cargadores para vehiculos electricos (EV). La Entrega 2 evoluciona el monolito Django/DRF hacia un ecosistema hibrido con microservicios Flask, API Gateway Nginx, Postgres, Redis/Celery, adapters para integraciones externas e i18n con gettext.
 
 ## Requisitos
 
-- Python 3.9+
+- Docker y Docker Compose
+- Python 3.12 para ejecucion local sin contenedores
+- Instancia EC2 en AWS Academy para sustentacion
 
-## Ejecucion local
+## Ejecucion con Docker Compose
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+curl http://localhost/health
+curl http://localhost/api/v1/system-info
+```
+
+El punto unico de entrada es Nginx en `http://localhost` o en la IP elastica de EC2. Los servicios internos no publican puertos al host.
+
+## Arquitectura de Entrega 2
+
+| Componente | Tecnologia | Responsabilidad |
+| --- | --- | --- |
+| `nginx` | Nginx | API Gateway y ruteo por prefijo |
+| `web-bff` | Django + DRF + Gunicorn | UI, BFF y rutas que permanecen en el monolito |
+| `reservas-service` | Flask + Gunicorn | Disponibilidad y ciclo de reservas |
+| `operacion-service` | Flask + Gunicorn | Estaciones, cargadores y sesiones |
+| `pagos-service` | Flask + Gunicorn | Cobros internos y consulta de cobros |
+| `integraciones-service` | Flask + Gunicorn | JSON del sistema, aliado y Open Charge Map |
+| `postgres` | PostgreSQL 16 | Base de datos del ecosistema |
+| `redis` | Redis 7 | Broker/cache |
+| `celery-worker` / `celery-beat` | Celery | Eventos, no-show, cache warming y reportes |
+
+## Ejecucion local sin contenedores
 
 ```bash
 python3 -m venv .venv
@@ -35,6 +62,9 @@ Al acceder a `http://localhost:8000/` se carga un panel web interactivo (wizard 
 | `POST` | `/api/v1/sesiones/{id}/finalizar` | Finalizar sesion y generar cobros |
 | `GET`  | `/api/v1/cobros` | Listar cobros |
 | `GET`  | `/api/v1/cuenta` | Estado de cuenta del usuario demo |
+| `GET`  | `/api/v1/system-info` | Servicio JSON provisto por el equipo |
+| `GET`  | `/api/v1/integraciones/aliado` | Consumo del servicio del equipo aliado |
+| `GET`  | `/api/v1/integraciones/open-charge-map` | API de terceros via Adapter |
 
 ## Comandos de gestion
 
@@ -42,7 +72,7 @@ Al acceder a `http://localhost:8000/` se carga un panel web interactivo (wizard 
 # Procesar reservas vencidas y aplicar penalidad no-show
 python manage.py procesar_no_show
 
-# Crear/actualizar datos demo (10 estaciones Medellín con 25 cargadores)
+# Crear/actualizar datos demo (10 estaciones Medellín con 26 cargadores)
 python manage.py seed_demo_data
 ```
 
@@ -57,6 +87,10 @@ python manage.py seed_demo_data
 | `IDLE_TOLERANCIA_MINUTOS` | `5` | Minutos de tolerancia antes de idle fee |
 | `UMBRAL_BLOQUEO_NO_SHOW` | `3` | Strikes para bloquear cuenta |
 | `PAYMENT_BACKEND` | `MOCK` | Pasarela de pago (`MOCK` o `REAL`) |
+| `ALLY_BASE_URL` | vacio | URL JSON del equipo aliado para sustentacion |
+| `OPEN_CHARGE_MAP_API_KEY` | vacio | API key usada por el adapter de Open Charge Map |
+
+En AWS configure `DJANGO_ALLOWED_HOSTS` con la IP elastica o dominio y agregue el origen a `DJANGO_CSRF_TRUSTED_ORIGINS`, por ejemplo `http://<IP_ELASTICA>`.
 
 ## Documentacion para Wiki
 

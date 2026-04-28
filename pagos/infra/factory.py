@@ -1,6 +1,7 @@
 """Factory de pasarela segun configuracion de entorno."""
 
 from django.conf import settings
+from django.utils.translation import gettext as _
 
 from pagos.infra.mock_pasarela import MockPasarelaPago
 from pagos.infra.pasarela import PasarelaPago
@@ -16,4 +17,4 @@ class PaymentGatewayFactory:
             return MockPasarelaPago()
         if backend == "REAL":
             return RealPasarelaPago()
-        raise ValidationError(f"PAYMENT_BACKEND no soportado: {backend}")
+        raise ValidationError(_("PAYMENT_BACKEND no soportado: %(backend)s") % {"backend": backend})

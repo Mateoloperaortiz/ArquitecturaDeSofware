@@ -146,7 +146,7 @@ scripts/
 ## ADR-006: Datos demo reproducibles para sustentacion
 
 - `Por que lo hicimos`: para la demo del frontend y la API necesitabamos IDs estables sin tener que cargar datos manualmente desde el admin cada vez que reiniciabamos la base de datos.
-- `Que decidimos`: agregar `python manage.py seed_demo_data`, un comando idempotente que crea el usuario demo, vehiculo, y 10 estaciones de carga en Medellin y area metropolitana con 25 cargadores de distintas potencias y tipos de conector.
+- `Que decidimos`: agregar `python manage.py seed_demo_data`, un comando idempotente que crea el usuario demo, vehiculo, y 10 estaciones de carga en Medellin y area metropolitana con 26 cargadores de distintas potencias y tipos de conector.
 - `Que ganamos`: setup repetible en cualquier entorno sin duplicar datos ni perder tiempo configurando la demo a mano.
 - `Evidencia`:
   - `shared/management/commands/seed_demo_data.py`
@@ -190,3 +190,45 @@ scripts/
   - `shared/static/shared/app.css` — Estilos (Glassmorphism, animaciones, responsive)
   - `cargaya/urls.py` — Ruta raiz `path("", home, name="home")`
   - `api/views.py` — `CuentaView` para estado de cuenta en el panel
+
+## ADR-010: Strangler Pattern con microservicios Flask
+
+- `Por que lo hicimos`: la Entrega 2 exige evolucionar el monolito sin reescribir todo el dominio. El riesgo era duplicar reglas de negocio o romper el flujo completo.
+- `Que decidimos`: extraer rutas por bounded context a servicios Flask (`reservas`, `operacion`, `pagos`, `integraciones`) y mantener Django como BFF/fachada. Los handlers se comparten entre DRF y Flask para conservar contratos y pruebas.
+- `Que ganamos`: cada ruta critica puede entrar por Nginx al microservicio correspondiente, mientras las pruebas siguen ejecutando los handlers en proceso contra la base de test.
+- `Evidencia`:
+  - `services/reservas_service/`
+  - `services/operacion_service/`
+  - `services/pagos_service/`
+  - `services/integraciones_service/`
+  - `shared/service_gateway.py`
+
+## ADR-011: Nginx como API Gateway
+
+- `Por que lo hicimos`: necesitabamos un punto unico de entrada para EC2, evitando exponer puertos internos y permitiendo enrutar por prefijo.
+- `Que decidimos`: usar Nginx en Docker Compose, con health check y ruteo a `web-bff`, `reservas-service`, `operacion-service`, `pagos-service` e `integraciones-service`.
+- `Que ganamos`: el cliente solo conoce `http://<IP_ELASTICA>/`; internamente podemos mover rutas entre Django y Flask sin cambiar URLs publicas.
+- `Evidencia`:
+  - `docker/nginx.conf`
+  - `docker-compose.yml`
+
+## ADR-012: Redis/Celery para eventos y resiliencia
+
+- `Por que lo hicimos`: no-show, reportes y calentamiento de cache no deben bloquear el flujo principal de usuario.
+- `Que decidimos`: agregar Redis como broker/cache y Celery worker/beat para eventos de dominio, tareas periodicas y reportes operativos.
+- `Que ganamos`: los eventos (`reserva.confirmada`, `reserva.cancelada`, `sesion.finalizada`) se publican de forma tolerante a fallos; si el broker falla, el flujo principal continua.
+- `Evidencia`:
+  - `cargaya/celery.py`
+  - `shared/tasks.py`
+  - `services/common/events.py`
+  - `docker-compose.yml`
+
+## ADR-013: Adapter para integraciones externas
+
+- `Por que lo hicimos`: el consumo del aliado y de Open Charge Map no debe contaminar handlers ni vistas con detalles de HTTP, llaves o formatos externos.
+- `Que decidimos`: introducir ports/adapters en `services/integraciones_service/adapters.py`. Los handlers dependen de protocolos (`AllyServicePort`, `ChargingStationsPort`) y reciben adapters inyectables.
+- `Que ganamos`: cumplimos inversion de dependencias, normalizamos el contrato externo al formato interno y podemos probar integraciones sin llamadas reales a internet.
+- `Evidencia`:
+  - `services/integraciones_service/adapters.py`
+  - `services/integraciones_service/handlers.py`
+  - `tests/test_microservice_contracts.py`

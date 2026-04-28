@@ -12,6 +12,8 @@ class Estacion(models.Model):
     horario = models.CharField(max_length=32, default="00:00-23:59")
     operador = models.CharField(max_length=120)
     activa = models.BooleanField(default=True)
+    latitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
 
     def __str__(self) -> str:
         return self.nombre

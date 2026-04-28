@@ -3,6 +3,8 @@
 from decimal import Decimal
 from typing import Optional
 
+from django.utils.translation import gettext as _
+
 from pagos.infra.pasarela import PasarelaPago
 from pagos.models import Cobro
 from shared.domain.enums import EstadoCobro
@@ -52,7 +54,7 @@ class CobroService:
 
     def capturar_cobro(self, cobro: Cobro) -> Cobro:
         if cobro.estado != EstadoCobro.AUTORIZADO:
-            raise ConflictError("Solo un cobro autorizado puede capturarse")
+            raise ConflictError(_("Solo un cobro autorizado puede capturarse"))
         self._pasarela.capturar(cobro.transaccion_id)
         cobro.estado = EstadoCobro.CAPTURADO
         cobro.save(update_fields=["estado"])
@@ -60,7 +62,7 @@ class CobroService:
 
     def reembolsar_cobro(self, cobro: Cobro) -> Cobro:
         if cobro.estado != EstadoCobro.CAPTURADO:
-            raise ConflictError("Solo un cobro capturado puede reembolsarse")
+            raise ConflictError(_("Solo un cobro capturado puede reembolsarse"))
         self._pasarela.reembolsar(cobro.transaccion_id)
         cobro.estado = EstadoCobro.REEMBOLSADO
         cobro.save(update_fields=["estado"])

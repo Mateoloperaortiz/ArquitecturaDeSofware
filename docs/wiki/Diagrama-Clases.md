@@ -93,6 +93,14 @@ class PaymentGatewayFactory {
   +crear()$ PasarelaPago
 }
 
+class AllyServiceAdapter {
+  +fetch_summary() dict
+}
+
+class OpenChargeMapAdapter {
+  +fetch_stations() list
+}
+
 class ReservaBuilder {
   +con_usuario()
   +con_vehiculo()
@@ -140,6 +148,7 @@ CobroService ..> PasarelaPago : delega pagos
 PaymentGatewayFactory ..> PasarelaPago : crea
 MockPasarelaPago --|> PasarelaPago : implementa
 RealPasarelaPago --|> PasarelaPago : implementa
+OpenChargeMapAdapter ..> Cargador : normaliza estaciones externas
 ```
 
 ## Enums de dominio
@@ -202,7 +211,7 @@ class TipoReferencia {
 ## Lo que implementamos y lo que nos faltaria si lo expandieramos
 
 - Clases de dominio implementadas en esta entrega (7): `Usuario`, `Vehiculo`, `Estacion`, `Cargador`, `Reserva`, `SesionCarga`, `Cobro`
-- Abstracciones e infraestructura implementadas (3): `PasarelaPago` (ABC), `MockPasarelaPago`, `RealPasarelaPago`
+- Abstracciones e infraestructura implementadas (5): `PasarelaPago` (ABC), `MockPasarelaPago`, `RealPasarelaPago`, `AllyServiceAdapter`, `OpenChargeMapAdapter`
 - Services implementados (3): `ReservaService`, `SesionCargaService`, `CobroService`
 - Builders/Factories implementados (2): `ReservaBuilder`, `PaymentGatewayFactory`
 - Enums implementados (6): `EstadoCuenta`, `EstadoCargador`, `EstadoReserva`, `EstadoSesion`, `TipoCobro`, `EstadoCobro`, `TipoReferencia`
@@ -239,6 +248,7 @@ class TipoReferencia {
 - `pagos/infra/factory.py`
 - `pagos/infra/mock_pasarela.py`
 - `pagos/infra/real_pasarela.py`
+- `services/integraciones_service/adapters.py`
 - `reservas/domain/reserva_builder.py`
 - `reservas/application/reserva_service.py`
 - `operacion/application/sesion_carga_service.py`
