@@ -1,4 +1,4 @@
-"""Modelos de usuarios y vehiculos."""
+"""Modelos de usuarios, vehiculos y metodos de pago."""
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -31,3 +31,33 @@ class Vehiculo(models.Model):
 
     def __str__(self) -> str:
         return self.placa
+
+
+class MetodoPago(models.Model):
+    TIPO_TARJETA = "TARJETA"
+    TIPO_PSE = "PSE"
+    TIPO_NEQUI = "NEQUI"
+    TIPO_CHOICES = [
+        (TIPO_TARJETA, "Tarjeta"),
+        (TIPO_PSE, "PSE"),
+        (TIPO_NEQUI, "Nequi"),
+    ]
+
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="metodos_pago",
+    )
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, default=TIPO_TARJETA)
+    alias = models.CharField(max_length=60, blank=True)
+    last4 = models.CharField(max_length=4, blank=True)
+    token_pasarela = models.CharField(max_length=128, blank=True)
+    es_principal = models.BooleanField(default=False)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-es_principal", "-creado_en"]
+
+    def __str__(self) -> str:
+        suffix = f" ····{self.last4}" if self.last4 else ""
+        return f"{self.get_tipo_display()}{suffix}"

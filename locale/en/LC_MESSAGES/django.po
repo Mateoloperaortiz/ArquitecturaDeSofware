@@ -500,3 +500,24 @@ msgstr "No partner URL is configured yet; a resilient mock response is shown."
 
 msgid "Open Charge Map"
 msgstr "Open Charge Map"
+
+msgid "No fue posible contactar el microservicio"
+msgstr "Could not reach the microservice"
+
+msgid "El correo ya está registrado."
+msgstr "The email is already registered."
+
+msgid "El nombre de usuario ya existe."
+msgstr "The username already exists."
+
+msgid "Credenciales inválidas."
+msgstr "Invalid credentials."
+
+msgid "Token inválido o expirado."
+msgstr "Invalid or expired token."
+
+msgid "Autenticación requerida."
+msgstr "Authentication required."
+
+msgid "Método de pago no encontrado."
+msgstr "Payment method not found."

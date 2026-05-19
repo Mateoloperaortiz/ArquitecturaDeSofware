@@ -1,0 +1,78 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: cargaya
+          POSTGRES_USER: cargaya
+          POSTGRES_PASSWORD: cargaya
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cargaya -d cargaya"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DJANGO_DEBUG: "1"
+      DJANGO_SECRET_KEY: ci-secret-key
+      DJANGO_ALLOWED_HOSTS: "*"
+      DB_ENGINE: postgres
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: cargaya
+      DB_USER: cargaya
+      DB_PASSWORD: cargaya
+      REDIS_URL: redis://localhost:6379/0
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      CELERY_RESULT_BACKEND: redis://localhost:6379/0
+      CELERY_TASK_ALWAYS_EAGER: "1"
+      SERVICE_PROXY_ENABLED: "0"
+      JWT_SECRET: ci-jwt-secret
+      ALLY_BASE_URL: ""
+      OPEN_CHARGE_MAP_API_KEY: ""
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install system deps
+        run: sudo apt-get update && sudo apt-get install -y gettext
+
+      - name: Install requirements
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Compile locale catalogs
+        run: python scripts/compile_locale.py
+
+      - name: Run Django checks
+        run: python manage.py check
+
+      - name: Run test suite
+        run: python manage.py test --verbosity=2

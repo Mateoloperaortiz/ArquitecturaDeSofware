@@ -48,6 +48,23 @@ APP_ENV = os.getenv("APP_ENV", "development")
 APP_VERSION = os.getenv("APP_VERSION", "2026.2")
 DEPLOYMENT_TARGET = os.getenv("DEPLOYMENT_TARGET", "local")
 
+if not DEBUG and (SECRET_KEY.startswith("django-insecure-") or SECRET_KEY in {"", "change-me"}):
+    import warnings
+
+    warnings.warn(
+        "DJANGO_SECRET_KEY no fue configurado para producción. "
+        "Genere uno con: python -c \"import secrets;print(secrets.token_urlsafe(64))\"",
+        stacklevel=1,
+    )
+
+if not DEBUG and ALLOWED_HOSTS == ["*"]:
+    import warnings
+
+    warnings.warn(
+        "DJANGO_ALLOWED_HOSTS=* en producción es inseguro. Restrinja a la IP/dominio de la EC2.",
+        stacklevel=1,
+    )
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -185,7 +202,13 @@ RESERVAS_SERVICE_URL = os.getenv("RESERVAS_SERVICE_URL", "http://reservas-servic
 OPERACION_SERVICE_URL = os.getenv("OPERACION_SERVICE_URL", "http://operacion-service:5002")
 PAGOS_SERVICE_URL = os.getenv("PAGOS_SERVICE_URL", "http://pagos-service:5003")
 INTEGRACIONES_SERVICE_URL = os.getenv("INTEGRACIONES_SERVICE_URL", "http://integraciones-service:5004")
+USUARIOS_SERVICE_URL = os.getenv("USUARIOS_SERVICE_URL", "http://usuarios-service:5005")
 SERVICE_HEALTH_TIMEOUT = float(os.getenv("SERVICE_HEALTH_TIMEOUT", "1.5"))
+
+JWT_SECRET = os.getenv("JWT_SECRET", "django-insecure-jwt-dev")
+JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
+JWT_ACCESS_TTL_MINUTES = int(os.getenv("JWT_ACCESS_TTL_MINUTES", "60"))
+JWT_REFRESH_TTL_DAYS = int(os.getenv("JWT_REFRESH_TTL_DAYS", "7"))
 
 ALLY_BASE_URL = os.getenv("ALLY_BASE_URL", "")
 ALLY_TIMEOUT = float(os.getenv("ALLY_TIMEOUT", "2.5"))

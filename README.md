@@ -29,6 +29,7 @@ El punto unico de entrada es Nginx en `http://localhost` o en la IP elastica de 
 | `operacion-service` | Flask + Gunicorn | Estaciones, cargadores y sesiones |
 | `pagos-service` | Flask + Gunicorn | Cobros internos y consulta de cobros |
 | `integraciones-service` | Flask + Gunicorn | JSON del sistema, aliado y Open Charge Map |
+| `usuarios-service` | Flask + Gunicorn | Auth JWT, perfil, vehiculos, metodos de pago, strikes |
 | `postgres` | PostgreSQL 16 | Base de datos del ecosistema |
 | `redis` | Redis 7 | Broker/cache |
 | `celery-worker` / `celery-beat` | Celery | Eventos, no-show, cache warming y reportes |
@@ -61,7 +62,12 @@ Al acceder a `http://localhost:8000/` se carga un panel web interactivo (wizard 
 | `POST` | `/api/v1/sesiones/iniciar` | Iniciar sesion de carga |
 | `POST` | `/api/v1/sesiones/{id}/finalizar` | Finalizar sesion y generar cobros |
 | `GET`  | `/api/v1/cobros` | Listar cobros |
-| `GET`  | `/api/v1/cuenta` | Estado de cuenta del usuario demo |
+| `GET`  | `/api/v1/cuenta` | Estado de cuenta del usuario autenticado (alias de `/usuarios/me`) |
+| `POST` | `/api/v1/auth/registro` | Registro de usuario, devuelve JWT |
+| `POST` | `/api/v1/auth/login` | Login con credenciales, devuelve access + refresh token |
+| `GET`  | `/api/v1/usuarios/me` | Perfil del usuario autenticado (Bearer JWT) |
+| `GET`/`POST`/`DELETE` | `/api/v1/usuarios/me/vehiculos` | CRUD de vehiculos del usuario |
+| `GET`/`POST`/`DELETE` | `/api/v1/usuarios/me/metodos-pago` | CRUD de metodos de pago |
 | `GET`  | `/api/v1/system-info` | Servicio JSON provisto por el equipo |
 | `GET`  | `/api/v1/integraciones/aliado` | Consumo del servicio del equipo aliado |
 | `GET`  | `/api/v1/integraciones/open-charge-map` | API de terceros via Adapter |
@@ -91,6 +97,27 @@ python manage.py seed_demo_data
 | `OPEN_CHARGE_MAP_API_KEY` | vacio | API key usada por el adapter de Open Charge Map |
 
 En AWS configure `DJANGO_ALLOWED_HOSTS` con la IP elastica o dominio y agregue el origen a `DJANGO_CSRF_TRUSTED_ORIGINS`, por ejemplo `http://<IP_ELASTICA>`.
+
+## Deploy en AWS Academy
+
+Guia paso a paso con CloudFormation: [docs/aws-deploy.md](docs/aws-deploy.md).
+
+```bash
+# Resumen rapido (despues de pegar credenciales del Lab en ~/.aws/credentials)
+aws cloudformation create-stack \
+  --stack-name cargaya-e2 \
+  --template-body file://infra/aws/cargaya-stack.yml \
+  --parameters \
+      ParameterKey=KeyName,ParameterValue=cargaya-key \
+      ParameterKey=RepoUrl,ParameterValue=https://github.com/<USER>/ArquitecturaDeSofware.git \
+  --capabilities CAPABILITY_NAMED_IAM
+```
+
+## Diagramas y evidencias
+
+- Arquitectura E2: [docs/diagramas/arquitectura-e2.md](docs/diagramas/arquitectura-e2.md)
+- Evidencia del bono >70% migracion: [docs/migracion-bono.md](docs/migracion-bono.md)
+- Guia AWS: [docs/aws-deploy.md](docs/aws-deploy.md)
 
 ## Documentacion para Wiki
 

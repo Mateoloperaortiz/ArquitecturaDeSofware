@@ -1,0 +1,258 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  CargaYA - Entrega 2. Despliega Django + 5 microservicios Flask + Nginx + Postgres + Redis + Celery
+  en una EC2 dentro de una cuenta AWS personal. Crea IAM Role + InstanceProfile con SSM para acceso
+  por Session Manager. Idempotente y replicable con un solo comando.
+
+Parameters:
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Llave SSH previamente importada en EC2 (aws ec2 import-key-pair).
+  RepoUrl:
+    Type: String
+    Default: https://github.com/MateoLoperaOrtiz/ArquitecturaDeSofware.git
+    Description: URL HTTPS del repositorio. Para repos privados, agregar PAT en la URL.
+  GitBranch:
+    Type: String
+    Default: main
+  InstanceType:
+    Type: String
+    Default: t3.medium
+    AllowedValues:
+      - t3.small
+      - t3.medium
+      - t3.large
+      - t3.xlarge
+    Description: t3.medium recomendado (4 GB RAM) para 11 contenedores.
+  SshIngressCidr:
+    Type: String
+    Default: 0.0.0.0/0
+    Description: CIDR autorizado para SSH (22). Restringir a la IP del equipo en sustentación.
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: Amazon Linux 2023 (resuelto desde SSM Parameter Store).
+  OpenChargeMapApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: API key de Open Charge Map para el adapter de terceros.
+  AllyBaseUrl:
+    Type: String
+    Default: ""
+    Description: URL del servicio del equipo aliado. Vacío usa fallback mock resiliente.
+
+Resources:
+  CargayaSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CargaYA - permite HTTP 80 publico y SSH restringido.
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref SshIngressCidr
+          Description: SSH para administracion
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+          Description: Trafico HTTP publico (API Gateway Nginx)
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+          Description: Salida sin restricciones para clonar repos / instalar paquetes
+      Tags:
+        - Key: Project
+          Value: CargaYA
+        - Key: Stage
+          Value: Entrega2
+
+  CargayaInstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Tags:
+        - Key: Project
+          Value: CargaYA
+
+  CargayaInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref CargayaInstanceRole
+
+  CargayaInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyName
+      IamInstanceProfile: !Ref CargayaInstanceProfile
+      SecurityGroupIds:
+        - !Ref CargayaSecurityGroup
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 30
+            VolumeType: gp3
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: cargaya-e2
+        - Key: Project
+          Value: CargaYA
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          exec > >(tee /var/log/cargaya-bootstrap.log) 2>&1
+
+          REPO_URL="${RepoUrl}"
+          GIT_BRANCH="${GitBranch}"
+          ALLY_URL="${AllyBaseUrl}"
+          OCM_API_KEY="${OpenChargeMapApiKey}"
+
+          # --- 1. Paquetes base + Docker -----------------------------------
+          dnf update -y
+          dnf install -y docker git
+          systemctl enable --now docker
+          usermod -aG docker ec2-user
+
+          # Docker Compose v2 (plugin)
+          mkdir -p /usr/local/lib/docker/cli-plugins
+          curl -sSL https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-x86_64 \
+            -o /usr/local/lib/docker/cli-plugins/docker-compose
+          chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+          # --- 2. Clonar repositorio ---------------------------------------
+          cd /home/ec2-user
+          if [ ! -d ArquitecturaDeSofware ]; then
+            sudo -u ec2-user git clone --branch "$GIT_BRANCH" "$REPO_URL"
+          fi
+          cd ArquitecturaDeSofware
+          chown -R ec2-user:ec2-user .
+
+          # --- 3. Construir .env de produccion -----------------------------
+          PUBLIC_IP=$(curl -s http://169.254.169.254/latest/meta-data/public-ipv4 || echo localhost)
+          SECRET=$(python3 -c "import secrets;print(secrets.token_urlsafe(64))")
+          JWT=$(python3 -c "import secrets;print(secrets.token_urlsafe(48))")
+
+          cat > .env <<EOF
+          APP_ENV=production
+          APP_VERSION=2026.2
+          DEPLOYMENT_TARGET=aws-personal
+
+          DJANGO_DEBUG=0
+          DJANGO_SECRET_KEY=$SECRET
+          DJANGO_ALLOWED_HOSTS=$PUBLIC_IP,localhost,127.0.0.1
+          DJANGO_CSRF_TRUSTED_ORIGINS=http://$PUBLIC_IP,https://$PUBLIC_IP
+
+          DB_ENGINE=postgres
+          DB_HOST=postgres
+          DB_PORT=5432
+          DB_NAME=cargaya
+          DB_USER=cargaya
+          DB_PASSWORD=cargaya
+
+          REDIS_URL=redis://redis:6379/0
+          CELERY_BROKER_URL=redis://redis:6379/0
+          CELERY_RESULT_BACKEND=redis://redis:6379/0
+
+          SERVICE_PROXY_ENABLED=1
+          INTERNAL_SERVICE_TIMEOUT=3
+          RESERVAS_SERVICE_URL=http://reservas-service:5001
+          OPERACION_SERVICE_URL=http://operacion-service:5002
+          PAGOS_SERVICE_URL=http://pagos-service:5003
+          INTEGRACIONES_SERVICE_URL=http://integraciones-service:5004
+          USUARIOS_SERVICE_URL=http://usuarios-service:5005
+
+          JWT_SECRET=$JWT
+          JWT_ALGORITHM=HS256
+          JWT_ACCESS_TTL_MINUTES=60
+          JWT_REFRESH_TTL_DAYS=7
+
+          PAYMENT_BACKEND=MOCK
+          TARIFA_KWH=1200
+          TARIFA_IDLE_POR_MINUTO=250
+          PENALIDAD_NO_SHOW=12000
+          RESERVA_GRACIA_MINUTOS=10
+          IDLE_TOLERANCIA_MINUTOS=5
+          UMBRAL_BLOQUEO_NO_SHOW=3
+
+          ALLY_BASE_URL=$ALLY_URL
+          ALLY_TIMEOUT=2.5
+          ALLY_CACHE_TTL=300
+
+          OPEN_CHARGE_MAP_BASE_URL=https://api.openchargemap.io/v3/poi/
+          OPEN_CHARGE_MAP_API_KEY=$OCM_API_KEY
+          OPEN_CHARGE_MAP_TIMEOUT=2.5
+          OPEN_CHARGE_MAP_CACHE_TTL=600
+
+          MAP_DEFAULT_LAT=6.244203
+          MAP_DEFAULT_LNG=-75.581215
+          MAP_DEFAULT_ZOOM=12
+          EOF
+          chown ec2-user:ec2-user .env
+          chmod 600 .env
+
+          # --- 4. Build + up -----------------------------------------------
+          docker compose pull --ignore-pull-failures || true
+          docker compose build --pull
+          docker compose up -d
+
+          # --- 5. Esperar health -------------------------------------------
+          for i in $(seq 1 60); do
+            if curl -fs http://localhost/health >/dev/null; then
+              echo "[bootstrap] Gateway listo en intento $i"
+              break
+            fi
+            sleep 5
+          done
+
+          echo "[bootstrap] CargaYA disponible en http://$PUBLIC_IP"
+
+  CargayaElasticIp:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Project
+          Value: CargaYA
+
+  CargayaEipAssoc:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      InstanceId: !Ref CargayaInstance
+      EIP: !Ref CargayaElasticIp
+
+Outputs:
+  PublicURL:
+    Description: URL pública de CargaYA (HTTP)
+    Value: !Sub "http://${CargayaElasticIp}"
+  SystemInfoURL:
+    Description: Endpoint JSON expuesto (servicio a proveer)
+    Value: !Sub "http://${CargayaElasticIp}/api/v1/system-info"
+  OpenChargeMapURL:
+    Description: Adapter consumiendo Open Charge Map (con API key real)
+    Value: !Sub "http://${CargayaElasticIp}/api/v1/integraciones/open-charge-map"
+  SSHCommand:
+    Description: Comando para conectarse por SSH
+    Value: !Sub "ssh -i ~/.ssh/${KeyName} ec2-user@${CargayaElasticIp}"
+  SessionManagerCommand:
+    Description: Conexión sin SSH vía AWS Systems Manager Session Manager
+    Value: !Sub "aws ssm start-session --target ${CargayaInstance}"
+  InstanceId:
+    Description: ID de la instancia EC2
+    Value: !Ref CargayaInstance
+  ElasticIp:
+    Description: Elastic IP pública
+    Value: !Ref CargayaElasticIp

@@ -14,7 +14,7 @@ from reservas.models import Reserva
 from services.common.contracts import domain_error, serializer_error, success
 from services.common.events import publish_event
 from services.common.http_client import ServiceHttpError, request_json
-from shared.domain.enums import EstadoCuenta, EstadoReserva, TipoCobro, TipoReferencia
+from shared.domain.enums import EstadoReserva, TipoCobro, TipoReferencia
 from shared.domain.exceptions import ConflictError, DomainError
 
 
@@ -54,6 +54,29 @@ def _charge_no_show(reserva_id: int, monto: Decimal):
         return response_payload
     except (ServiceHttpError, OSError):
         return ReservaChargeFallback().create(payload)
+
+
+def _register_no_show_strike(usuario_id: int) -> dict | None:
+    """Notifica al usuarios_service para que incremente strikes y bloquee si corresponde.
+
+    Si SERVICE_PROXY_ENABLED=False (tests/dev) ejecuta el handler in-process.
+    Si la llamada HTTP falla, hace fallback in-process para no perder el evento.
+    """
+    if not settings.SERVICE_PROXY_ENABLED:
+        from services.usuarios_service.handlers import handle_internal_increment_strike
+
+        payload, _status = handle_internal_increment_strike(usuario_id, settings.UMBRAL_BLOQUEO_NO_SHOW)
+        return payload
+
+    url = f"{settings.USUARIOS_SERVICE_URL}/internal/usuarios/{usuario_id}/strikes"
+    try:
+        response_payload, _status = request_json("POST", url, json_body={}, retries=0)
+        return response_payload
+    except (ServiceHttpError, OSError):
+        from services.usuarios_service.handlers import handle_internal_increment_strike
+
+        payload, _status = handle_internal_increment_strike(usuario_id, settings.UMBRAL_BLOQUEO_NO_SHOW)
+        return payload
 
 
 class ReservaChargeFallback:
@@ -147,10 +170,7 @@ def process_no_show_overdue() -> tuple[dict, int]:
             continue
         reserva.estado = EstadoReserva.NO_SHOW
         reserva.save(update_fields=["estado"])
-        reserva.usuario.strikes_no_show += 1
-        if reserva.usuario.strikes_no_show >= settings.UMBRAL_BLOQUEO_NO_SHOW:
-            reserva.usuario.estado_cuenta = EstadoCuenta.BLOQUEADA
-        reserva.usuario.save(update_fields=["strikes_no_show", "estado_cuenta"])
+        _register_no_show_strike(reserva.usuario_id)
         _charge_no_show(reserva.id, Decimal(settings.PENALIDAD_NO_SHOW))
         publish_event("reserva.no_show", {"reserva_id": reserva.id, "usuario_id": reserva.usuario_id})
         procesadas += 1

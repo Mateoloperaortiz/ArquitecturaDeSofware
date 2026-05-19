@@ -49,6 +49,8 @@ services:
         condition: service_started
       integraciones-service:
         condition: service_started
+      usuarios-service:
+        condition: service_started
     entrypoint: ["/app/docker/web-entrypoint.sh"]
     command: ["gunicorn", "cargaya.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2"]
     volumes:
@@ -155,6 +157,30 @@ services:
       timeout: 5s
       retries: 10
 
+  usuarios-service:
+    build:
+      context: .
+      dockerfile: docker/python.Dockerfile
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    entrypoint: ["/app/docker/service-entrypoint.sh"]
+    command: ["gunicorn", "services.usuarios_service.app:app", "--bind", "0.0.0.0:5005", "--workers", "2"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5005/health', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
   celery-worker:
     build:
       context: .
@@ -203,6 +229,8 @@ services:
       pagos-service:
         condition: service_healthy
       integraciones-service:
+        condition: service_healthy
+      usuarios-service:
         condition: service_healthy
     ports:
       - "80:80"

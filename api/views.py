@@ -1,6 +1,7 @@
 """Vistas DRF delgadas para CargaYA."""
 
 from django.conf import settings
+from django.utils.translation import gettext as _
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -38,12 +39,13 @@ def _dispatch(request, service_name: str, path: str, method: str, local_handler,
                 query_params=request.query_params.dict() if method == "GET" else None,
                 json_body=request.data if method != "GET" else None,
                 accept_language=_accept_language(request),
+                authorization=request.headers.get("Authorization"),
             )
         except ServiceHttpError as exc:
             return _service_response(exc.payload, exc.status_code)
         except Exception:
             return _service_response(
-                error_payload("service_unavailable", "No fue posible contactar el microservicio"),
+                error_payload("service_unavailable", _("No fue posible contactar el microservicio")),
                 status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         return _service_response(payload, http_status)
@@ -197,14 +199,151 @@ class OpenChargeMapView(APIView):
 
 class CuentaView(APIView):
     def get(self, request):
-        from django.contrib.auth import get_user_model
-        User = get_user_model()
-        user = User.objects.filter(pk=1).first()
-        if not user:
-            return Response(error_payload("not_found", "Usuario no encontrado"), status=404)
-        return Response({
-            "id": user.id,
-            "username": user.username,
-            "estado_cuenta": getattr(user, "estado_cuenta", "ACTIVA"),
-            "strikes_no_show": getattr(user, "strikes_no_show", 0),
-        })
+        return _dispatch(
+            request,
+            "usuarios",
+            "/api/v1/usuarios/me",
+            "GET",
+            _handle_cuenta_local,
+            request,
+        )
+
+
+def _handle_cuenta_local(request):
+    """Fallback usado en tests/desarrollo cuando SERVICE_PROXY_ENABLED=0."""
+    from django.contrib.auth import get_user_model
+
+    User = get_user_model()
+    auth_header = request.headers.get("Authorization", "")
+    user = None
+    if auth_header.startswith("Bearer "):
+        try:
+            from services.usuarios_service.auth import decode_token
+
+            claims = decode_token(auth_header.removeprefix("Bearer "))
+            user = User.objects.filter(pk=claims["user_id"]).first()
+        except Exception:
+            user = None
+    if not user:
+        user = User.objects.filter(is_superuser=False).order_by("id").first() or User.objects.filter(pk=1).first()
+    if not user:
+        return error_payload("not_found", _("Usuario no encontrado")), 404
+    return {
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "estado_cuenta": getattr(user, "estado_cuenta", "ACTIVA"),
+        "strikes_no_show": getattr(user, "strikes_no_show", 0),
+    }, 200
+
+
+class RegistroView(APIView):
+    def post(self, request):
+        from services.usuarios_service.handlers import handle_registro
+
+        return _dispatch(
+            request,
+            "usuarios",
+            "/api/v1/auth/registro",
+            "POST",
+            handle_registro,
+            request.data,
+        )
+
+
+class LoginView(APIView):
+    def post(self, request):
+        from services.usuarios_service.handlers import handle_login
+
+        return _dispatch(
+            request,
+            "usuarios",
+            "/api/v1/auth/login",
+            "POST",
+            handle_login,
+            request.data,
+        )
+
+
+class VehiculosListView(APIView):
+    def get(self, request):
+        from services.usuarios_service.handlers import handle_vehiculos_list
+
+        return _dispatch(
+            request,
+            "usuarios",
+            "/api/v1/usuarios/me/vehiculos",
+            "GET",
+            handle_vehiculos_list,
+            request,
+        )
+
+    def post(self, request):
+        from services.usuarios_service.handlers import handle_vehiculo_create
+
+        return _dispatch(
+            request,
+            "usuarios",
+            "/api/v1/usuarios/me/vehiculos",
+            "POST",
+            handle_vehiculo_create,
+            request,
+            request.data,
+        )
+
+
+class VehiculoDetailView(APIView):
+    def delete(self, request, vehiculo_id: int):
+        from services.usuarios_service.handlers import handle_vehiculo_delete
+
+        return _dispatch(
+            request,
+            "usuarios",
+            f"/api/v1/usuarios/me/vehiculos/{vehiculo_id}",
+            "DELETE",
+            handle_vehiculo_delete,
+            request,
+            vehiculo_id,
+        )
+
+
+class MetodosPagoListView(APIView):
+    def get(self, request):
+        from services.usuarios_service.handlers import handle_metodos_pago_list
+
+        return _dispatch(
+            request,
+            "usuarios",
+            "/api/v1/usuarios/me/metodos-pago",
+            "GET",
+            handle_metodos_pago_list,
+            request,
+        )
+
+    def post(self, request):
+        from services.usuarios_service.handlers import handle_metodo_pago_create
+
+        return _dispatch(
+            request,
+            "usuarios",
+            "/api/v1/usuarios/me/metodos-pago",
+            "POST",
+            handle_metodo_pago_create,
+            request,
+            request.data,
+        )
+
+
+class MetodoPagoDetailView(APIView):
+    def delete(self, request, metodo_id: int):
+        from services.usuarios_service.handlers import handle_metodo_pago_delete
+
+        return _dispatch(
+            request,
+            "usuarios",
+            f"/api/v1/usuarios/me/metodos-pago/{metodo_id}",
+            "DELETE",
+            handle_metodo_pago_delete,
+            request,
+            metodo_id,
+        )
