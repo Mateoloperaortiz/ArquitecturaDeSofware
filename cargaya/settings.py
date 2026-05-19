@@ -185,6 +185,7 @@ RESERVAS_SERVICE_URL = os.getenv("RESERVAS_SERVICE_URL", "http://reservas-servic
 OPERACION_SERVICE_URL = os.getenv("OPERACION_SERVICE_URL", "http://operacion-service:5002")
 PAGOS_SERVICE_URL = os.getenv("PAGOS_SERVICE_URL", "http://pagos-service:5003")
 INTEGRACIONES_SERVICE_URL = os.getenv("INTEGRACIONES_SERVICE_URL", "http://integraciones-service:5004")
+USUARIOS_SERVICE_URL = os.getenv("USUARIOS_SERVICE_URL", "http://usuarios-service:5005")
 SERVICE_HEALTH_TIMEOUT = float(os.getenv("SERVICE_HEALTH_TIMEOUT", "1.5"))
 
 ALLY_BASE_URL = os.getenv("ALLY_BASE_URL", "")

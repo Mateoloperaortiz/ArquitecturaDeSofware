@@ -4,7 +4,7 @@
 
 ## Estado actual
 
-CargaYA ya no se ejecuta como un monolito puro. Para la Entrega 2 se implemento una arquitectura hibrida desplegable en AWS Academy EC2 con Docker Compose. Nginx es el punto unico de entrada y enruta cada prefijo hacia Django o hacia los microservicios Flask extraidos mediante Strangler Pattern.
+CargaYA ya no se ejecuta como un monolito puro. Para la Entrega 2 se implemento una arquitectura hibrida desplegable en AWS Academy EC2 con Docker Compose. Nginx es el punto unico de entrada y enruta cada prefijo hacia Django o hacia los microservicios Flask extraidos mediante Strangler Pattern. Para el bono, las APIs publicas de negocio quedan en Flask y Django queda como BFF/UI/admin.
 
 ## Diagrama de despliegue
 
@@ -19,6 +19,7 @@ flowchart TB
         Operacion["operacion-service\nFlask + Gunicorn"]
         Pagos["pagos-service\nFlask + Gunicorn"]
         Integraciones["integraciones-service\nFlask + Gunicorn"]
+        Usuarios["usuarios-service\nFlask + Gunicorn"]
         CeleryWorker["celery-worker"]
         CeleryBeat["celery-beat"]
         Redis["Redis\nBroker + cache"]
@@ -34,11 +35,13 @@ flowchart TB
     Nginx --> Operacion
     Nginx --> Pagos
     Nginx --> Integraciones
+    Nginx --> Usuarios
 
     Web --> Reservas
     Web --> Operacion
     Web --> Pagos
     Web --> Integraciones
+    Web --> Usuarios
 
     Reservas --> Pagos
     Operacion --> Pagos
@@ -47,6 +50,7 @@ flowchart TB
     Reservas --> Postgres
     Operacion --> Postgres
     Pagos --> Postgres
+    Usuarios --> Postgres
     Integraciones --> Redis
     CeleryWorker --> Redis
     CeleryBeat --> Redis
@@ -67,6 +71,7 @@ flowchart TB
 | `/api/v1/cobros` | `pagos-service:5003` | Consulta de cobros |
 | `/api/v1/system-info` | `integraciones-service:5004` | Servicio JSON propio |
 | `/api/v1/integraciones/*` | `integraciones-service:5004` | Aliado y API de terceros |
+| `/api/v1/cuenta` | `usuarios-service:5005` | Estado de cuenta del usuario demo |
 
 El gateway usa el DNS interno de Docker (`127.0.0.11`) para resolver servicios por nombre y evitar quedarse con IPs obsoletas si un contenedor se recrea.
 
@@ -78,9 +83,10 @@ El gateway usa el DNS interno de Docker (`127.0.0.11`) para resolver servicios p
 | Operacion | Extraido a Flask para estaciones y sesiones de carga | `services/operacion_service/` |
 | Pagos | Extraido a Flask para cobros y cobro interno entre servicios | `services/pagos_service/` |
 | Integraciones | Extraido a Flask para system-info, aliado y Open Charge Map | `services/integraciones_service/` |
-| UI/BFF | Permanece en Django como fachada web y fallback local de handlers | `shared/`, `api/`, `shared/service_gateway.py` |
+| Usuarios | Extraido a Flask para estado de cuenta | `services/usuarios_service/` |
+| UI/BFF | Permanece en Django como fachada web, admin y fallback local de handlers | `shared/`, `api/`, `shared/service_gateway.py` |
 
-La base de datos sigue compartida para mantener el alcance del curso controlado, pero el ruteo y los procesos ya corren como servicios independientes. Esto permite migrar hacia database-per-service en una siguiente etapa sin romper el contrato publico.
+La base de datos sigue compartida para mantener el alcance del curso controlado, pero el ruteo y los procesos ya corren como servicios independientes. Esto permite migrar hacia database-per-service en una siguiente etapa sin romper el contrato publico. `system-info` expone `architecture.business_api_migration_percentage=100`, dejando trazable el cumplimiento del bonus.
 
 ## Comandos de despliegue
 
@@ -92,6 +98,15 @@ docker compose up -d --build
 docker compose ps
 curl http://localhost/health
 curl http://localhost/api/v1/system-info
+curl http://localhost/api/v1/cuenta
+./scripts/verify_entrega2.sh http://localhost
 ```
 
 En EC2 se usa el mismo flujo, sustituyendo `localhost` por la IP elastica asignada por AWS Academy.
+
+Para la sustentacion con integraciones reales:
+
+```bash
+STRICT_EXTERNALS=1 ./scripts/verify_entrega2.sh http://<IP_ELASTICA>
+docker compose exec -T celery-worker celery -A cargaya inspect ping
+```

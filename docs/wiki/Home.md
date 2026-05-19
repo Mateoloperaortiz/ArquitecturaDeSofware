@@ -20,6 +20,7 @@ Las funcionalidades principales son:
 - Redis/Celery para eventos, no-show, cache warming y reportes
 - Consumo de servicio aliado y Open Charge Map mediante adapters
 - i18n bilingue con gettext
+- `usuarios-service` para que el estado de cuenta tambien quede extraido del BFF
 
 ## Mapa de paginas
 
@@ -48,10 +49,15 @@ Para cada decision o patron que documentamos, usamos esta estructura:
 - `services/operacion_service`: microservicio Flask de estaciones y sesiones.
 - `services/pagos_service`: microservicio Flask de cobros.
 - `services/integraciones_service`: microservicio Flask de system-info, aliado y Open Charge Map.
+- `services/usuarios_service`: microservicio Flask de estado de cuenta.
 - `postgres`: persistencia principal.
 - `redis`: broker/cache para Celery e integraciones resilientes.
 - `celery-worker` / `celery-beat`: tareas asincronas y programadas.
 - `shared`: enums, excepciones, utilidades, panel web y tareas asincronas.
+
+## Bono de excelencia arquitectonica
+
+Para optar al bono, todas las APIs publicas de negocio quedaron detras de microservicios Flask: reservas, operacion, pagos, integraciones y usuarios. Django conserva el rol de BFF/UI/admin. La evidencia automatica esta en `GET /api/v1/system-info`, campo `architecture.business_api_migration_percentage=100`, y en `scripts/verify_entrega2.sh`.
 
 ## Flujo transaccional end-to-end
 
@@ -62,7 +68,8 @@ Para cada decision o patron que documentamos, usamos esta estructura:
 5. Sistema inicia sesion de carga (`POST /api/v1/sesiones/iniciar`).
 6. Sistema finaliza sesion y genera cobros de energia e idle (`POST /api/v1/sesiones/{id}/finalizar`).
 7. Cliente consulta cobros (`GET /api/v1/cobros`).
-8. Celery procesa eventos de dominio, no-show vencidas, cache warming y reporte operativo.
+8. Cliente consulta estado de cuenta (`GET /api/v1/cuenta`).
+9. Celery procesa eventos de dominio, no-show vencidas, cache warming y reporte operativo.
 
 ## Convenciones de lectura
 

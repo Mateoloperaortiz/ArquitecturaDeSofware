@@ -55,10 +55,17 @@ pagos/                      # Bounded Context: facturacion
 │   ├── mock_pasarela.py    #   Implementacion mock para dev/tests
 │   └── real_pasarela.py    #   Stub para pasarela real
 api/                        # Capa de presentacion (DRF)
-├── views.py                #   Vistas delgadas + CuentaView para estado demo
+├── views.py                #   Vistas delgadas + fallback local de handlers
 ├── serializers.py          #   Validacion de entrada/salida
 ├── dependencies.py         #   Contenedor DI ligero
 ├── urls.py                 #   Rutas /api/v1/
+services/                   # Microservicios Flask por bounded context
+├── reservas_service/       #   Disponibilidad y ciclo de reservas
+├── operacion_service/      #   Estaciones y sesiones
+├── pagos_service/          #   Cobros e internal API
+├── integraciones_service/  #   System-info, aliado y Open Charge Map
+├── usuarios_service/       #   Estado de cuenta del usuario demo
+└── common/                 #   Contratos, bootstrap, HTTP, i18n y eventos
 shared/                     # Kernel compartido
 ├── domain/
 │   ├── enums.py            #   Enums de estado (Reserva, Cobro, Sesion, etc.)
@@ -83,7 +90,9 @@ tests/                      # Todas las pruebas (fuera de apps)
 ├── test_seed_demo_data.py
 docs/wiki/                  # Fuente de la wiki de GitHub
 scripts/
-└── publish_wiki.sh         # Script manual para publicar wiki
+├── compile_locale.py       # Compila gettext en contenedores
+├── publish_wiki.sh         # Script manual para publicar wiki
+└── verify_entrega2.sh      # Verificador local/EC2 de la entrega
 ```
 
 ### Justificacion por capa
@@ -189,24 +198,26 @@ scripts/
   - `shared/static/shared/app.js` — Logica del wizard, llamadas API, mapa Leaflet
   - `shared/static/shared/app.css` — Estilos (Glassmorphism, animaciones, responsive)
   - `cargaya/urls.py` — Ruta raiz `path("", home, name="home")`
-  - `api/views.py` — `CuentaView` para estado de cuenta en el panel
+  - `api/views.py` — vistas delgadas que consumen handlers o reenvian al microservicio
+  - `services/usuarios_service/` — estado de cuenta extraido del BFF
 
 ## ADR-010: Strangler Pattern con microservicios Flask
 
 - `Por que lo hicimos`: la Entrega 2 exige evolucionar el monolito sin reescribir todo el dominio. El riesgo era duplicar reglas de negocio o romper el flujo completo.
-- `Que decidimos`: extraer rutas por bounded context a servicios Flask (`reservas`, `operacion`, `pagos`, `integraciones`) y mantener Django como BFF/fachada. Los handlers se comparten entre DRF y Flask para conservar contratos y pruebas.
+- `Que decidimos`: extraer rutas por bounded context a servicios Flask (`reservas`, `operacion`, `pagos`, `integraciones`, `usuarios`) y mantener Django como BFF/fachada. Los handlers se comparten entre DRF y Flask para conservar contratos y pruebas.
 - `Que ganamos`: cada ruta critica puede entrar por Nginx al microservicio correspondiente, mientras las pruebas siguen ejecutando los handlers en proceso contra la base de test.
 - `Evidencia`:
   - `services/reservas_service/`
   - `services/operacion_service/`
   - `services/pagos_service/`
   - `services/integraciones_service/`
+  - `services/usuarios_service/`
   - `shared/service_gateway.py`
 
 ## ADR-011: Nginx como API Gateway
 
 - `Por que lo hicimos`: necesitabamos un punto unico de entrada para EC2, evitando exponer puertos internos y permitiendo enrutar por prefijo.
-- `Que decidimos`: usar Nginx en Docker Compose, con health check y ruteo a `web-bff`, `reservas-service`, `operacion-service`, `pagos-service` e `integraciones-service`.
+- `Que decidimos`: usar Nginx en Docker Compose, con health check y ruteo a `web-bff`, `reservas-service`, `operacion-service`, `pagos-service`, `integraciones-service` y `usuarios-service`.
 - `Que ganamos`: el cliente solo conoce `http://<IP_ELASTICA>/`; internamente podemos mover rutas entre Django y Flask sin cambiar URLs publicas.
 - `Evidencia`:
   - `docker/nginx.conf`
@@ -230,5 +241,17 @@ scripts/
 - `Que ganamos`: cumplimos inversion de dependencias, normalizamos el contrato externo al formato interno y podemos probar integraciones sin llamadas reales a internet.
 - `Evidencia`:
   - `services/integraciones_service/adapters.py`
+  - `services/integraciones_service/handlers.py`
+  - `tests/test_microservice_contracts.py`
+
+## ADR-014: Bono de excelencia por migracion completa de APIs de negocio
+
+- `Por que lo hicimos`: el bono exige ir mas alla del minimo y migrar una porcion sustancial de la logica a microservicios funcionales e independientes.
+- `Que decidimos`: servir todas las APIs publicas de negocio mediante microservicios Flask detras de Nginx. Django conserva UI, admin, BFF y fallback de pruebas, pero no es el destino publico de esas APIs cuando `SERVICE_PROXY_ENABLED=1`.
+- `Que ganamos`: la entrega demuestra mas del 70% requerido; `system-info` reporta `business_api_migration_percentage=100` y el script `scripts/verify_entrega2.sh` valida la evidencia contra local o EC2.
+- `Evidencia`:
+  - `docker/nginx.conf`
+  - `docker-compose.yml`
+  - `services/usuarios_service/`
   - `services/integraciones_service/handlers.py`
   - `tests/test_microservice_contracts.py`

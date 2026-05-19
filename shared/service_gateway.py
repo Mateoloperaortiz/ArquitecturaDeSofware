@@ -12,6 +12,7 @@ SERVICE_URLS = {
     "operacion": settings.OPERACION_SERVICE_URL,
     "pagos": settings.PAGOS_SERVICE_URL,
     "integraciones": settings.INTEGRACIONES_SERVICE_URL,
+    "usuarios": settings.USUARIOS_SERVICE_URL,
 }
 
 

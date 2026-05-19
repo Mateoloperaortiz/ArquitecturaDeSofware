@@ -26,5 +26,4 @@ venv/
 .coverage
 htmlcov/
 
-/scripts
 /.agents

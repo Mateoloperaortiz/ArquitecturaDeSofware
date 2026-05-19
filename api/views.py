@@ -17,6 +17,7 @@ from services.reservas_service.handlers import (
     handle_reserva_confirmar,
     handle_reserva_create,
 )
+from services.usuarios_service.handlers import handle_cuenta
 from shared.service_gateway import forward_request
 
 
@@ -197,14 +198,11 @@ class OpenChargeMapView(APIView):
 
 class CuentaView(APIView):
     def get(self, request):
-        from django.contrib.auth import get_user_model
-        User = get_user_model()
-        user = User.objects.filter(pk=1).first()
-        if not user:
-            return Response(error_payload("not_found", "Usuario no encontrado"), status=404)
-        return Response({
-            "id": user.id,
-            "username": user.username,
-            "estado_cuenta": getattr(user, "estado_cuenta", "ACTIVA"),
-            "strikes_no_show": getattr(user, "strikes_no_show", 0),
-        })
+        return _dispatch(
+            request,
+            "usuarios",
+            "/api/v1/cuenta",
+            "GET",
+            handle_cuenta,
+            request.query_params.dict(),
+        )

@@ -58,7 +58,20 @@ class MicroserviceContractsTests(APITestCase):
         self.assertEqual(payload["system"], "CargaYA")
         self.assertIn("services", payload)
         self.assertIn("deployment", payload)
+        service_names = {service["name"] for service in payload["services"]}
+        self.assertIn("usuarios-service", service_names)
+        self.assertEqual(payload["architecture"]["business_api_migration_percentage"], 100)
+        self.assertEqual(payload["architecture"]["django_role"], "web-bff-ui-admin")
         self.assertIn("generated_at", payload)
+
+    def test_cuenta_endpoint_se_sirve_como_contrato_de_microservicio(self):
+        response = self.client.get("/api/v1/cuenta")
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["username"], "demo_cargaya")
+        self.assertIn("estado_cuenta", payload)
+        self.assertIn("strikes_no_show", payload)
 
     def test_integracion_aliado_retorna_mock_resiliente_sin_url(self):
         response = self.client.get("/api/v1/integraciones/aliado")
