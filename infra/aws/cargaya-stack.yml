@@ -151,7 +151,7 @@ Resources:
 
           DJANGO_DEBUG=0
           DJANGO_SECRET_KEY=$SECRET
-          DJANGO_ALLOWED_HOSTS=$PUBLIC_IP,localhost,127.0.0.1
+          DJANGO_ALLOWED_HOSTS=$PUBLIC_IP,localhost,127.0.0.1,web-bff
           DJANGO_CSRF_TRUSTED_ORIGINS=http://$PUBLIC_IP,https://$PUBLIC_IP
 
           DB_ENGINE=postgres
