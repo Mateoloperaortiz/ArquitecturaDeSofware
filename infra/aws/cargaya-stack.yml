@@ -58,10 +58,8 @@ Resources:
           ToPort: 80
           CidrIp: 0.0.0.0/0
           Description: Trafico HTTP publico (API Gateway Nginx)
-      SecurityGroupEgress:
-        - IpProtocol: -1
-          CidrIp: 0.0.0.0/0
-          Description: Salida sin restricciones para clonar repos / instalar paquetes
+      # Egress: usa default (allow-all). Definirlo aqui requiere VpcId, y queremos
+      # que el template funcione con la default VPC sin parametros adicionales.
       Tags:
         - Key: Project
           Value: CargaYA
