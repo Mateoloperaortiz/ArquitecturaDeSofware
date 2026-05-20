@@ -1,6 +1,6 @@
 """Builder para crear reservas validas."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
 from django.conf import settings
@@ -52,7 +52,7 @@ class ReservaBuilder:
             raise ValidationError(_("La ventana de reserva es obligatoria"))
         if self._inicio >= self._fin:
             raise ValidationError(_("La ventana de reserva es invalida"))
-        if self._inicio <= timezone.now():
+        if self._inicio < timezone.now() - timedelta(minutes=1):
             raise ValidationError(_("La reserva debe iniciar en el futuro"))
 
     def _validar_usuario_habilitado(self) -> None:

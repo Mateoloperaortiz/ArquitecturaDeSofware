@@ -7,6 +7,13 @@ from shared.domain.enums import EstadoCargador, EstadoSesion
 
 
 class Estacion(models.Model):
+    ORIGEN_CARGAYA = "cargaya"
+    ORIGEN_OPEN_CHARGE_MAP = "open_charge_map"
+    ORIGEN_CHOICES = (
+        (ORIGEN_CARGAYA, "CargaYA"),
+        (ORIGEN_OPEN_CHARGE_MAP, "Open Charge Map"),
+    )
+
     nombre = models.CharField(max_length=120)
     ubicacion = models.CharField(max_length=255)
     horario = models.CharField(max_length=32, default="00:00-23:59")
@@ -14,6 +21,13 @@ class Estacion(models.Model):
     activa = models.BooleanField(default=True)
     latitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitud = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    origen = models.CharField(
+        max_length=20,
+        choices=ORIGEN_CHOICES,
+        default=ORIGEN_CARGAYA,
+        db_index=True,
+    )
+    externo_id = models.CharField(max_length=64, null=True, blank=True, unique=True)
 
     def __str__(self) -> str:
         return self.nombre

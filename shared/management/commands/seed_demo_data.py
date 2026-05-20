@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
 from operacion.models import Cargador, Estacion
@@ -154,12 +155,22 @@ class Command(BaseCommand):
         usuario = self._seed_usuario()
         vehiculo = self._seed_vehiculo(usuario)
         self._seed_medellin_stations()
+        self._sync_open_charge_map()
 
         self.stdout.write(self.style.SUCCESS("Datos demo listos."))
         self.stdout.write(f"usuario_id={usuario.id}  username={usuario.username}  password={DEMO_PASSWORD}")
         self.stdout.write(f"vehiculo_id={vehiculo.id}  placa={vehiculo.placa}")
         self.stdout.write(f"Estaciones Medellín: {Estacion.objects.filter(operador='CargaYA').count()}")
+        self.stdout.write(f"Estaciones OCM: {Estacion.objects.filter(origen=Estacion.ORIGEN_OPEN_CHARGE_MAP).count()}")
         self.stdout.write(f"Cargadores totales: {Cargador.objects.count()}")
+
+    def _sync_open_charge_map(self):
+        try:
+            call_command("sync_open_charge_map")
+        except Exception as exc:  # noqa: BLE001
+            self.stdout.write(self.style.WARNING(
+                f"sync_open_charge_map fallo (continuo con seed): {exc}"
+            ))
 
     # ── Usuario / Vehículo ───────────────────────────────────
 

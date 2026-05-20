@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Case, IntegerField, Value, When
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -22,7 +23,17 @@ from shared.utils.money import decimalize
 
 
 def list_estaciones_payload():
-    estaciones = Estacion.objects.prefetch_related("cargadores").order_by("nombre")
+    estaciones = (
+        Estacion.objects.prefetch_related("cargadores")
+        .annotate(
+            prioridad_origen=Case(
+                When(origen=Estacion.ORIGEN_OPEN_CHARGE_MAP, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
+        )
+        .order_by("prioridad_origen", "nombre")
+    )
     return [
         {
             "id": estacion.id,
@@ -31,6 +42,7 @@ def list_estaciones_payload():
             "horario": estacion.horario,
             "operador": estacion.operador,
             "activa": estacion.activa,
+            "origen": estacion.origen,
             "latitud": float(estacion.latitud) if estacion.latitud is not None else None,
             "longitud": float(estacion.longitud) if estacion.longitud is not None else None,
             "cargadores": [

@@ -521,3 +521,39 @@ msgstr "Authentication required."
 
 msgid "Método de pago no encontrado."
 msgstr "Payment method not found."
+
+msgid "Encuentra tu próxima carga"
+msgstr "Find your next charge"
+
+msgid "Estaciones reales cerca de ti, reserva en segundos y paga sin sorpresas."
+msgstr "Real stations near you — book in seconds, pay with no surprises."
+
+msgid "Bienvenida"
+msgstr "Welcome"
+
+msgid "Mapa de estaciones"
+msgstr "Stations map"
+
+msgid "Estaciones reales"
+msgstr "Real stations"
+
+msgid "Red CargaYA"
+msgstr "CargaYA network"
+
+msgid "Estación real"
+msgstr "Real station"
+
+msgid "Diagnóstico — CargaYA"
+msgstr "Diagnostics — CargaYA"
+
+msgid "Diagnóstico"
+msgstr "Diagnostics"
+
+msgid "Estado interno de arquitectura e integraciones"
+msgstr "Internal status of architecture & integrations"
+
+msgid "Volver al inicio"
+msgstr "Back to home"
+
+msgid "Tu vehículo no es compatible con este cargador"
+msgstr "Your vehicle is not compatible with this charger"

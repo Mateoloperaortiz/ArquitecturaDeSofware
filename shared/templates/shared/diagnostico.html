@@ -1,0 +1,76 @@
+{% load static i18n %}
+<!doctype html>
+<html lang="{{ current_language }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0A0A0F">
+  <title>{% trans "Diagnóstico — CargaYA" %}</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <link rel="stylesheet" href="{% static 'shared/app.css' %}">
+  <script src="{% static 'shared/diagnostico.js' %}" defer></script>
+</head>
+<body>
+  <div class="ambient-orb orb-1"></div>
+  <div class="ambient-orb orb-2"></div>
+  <div class="ambient-orb orb-3"></div>
+
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-icon"><i class="ph-fill ph-wrench"></i></div>
+      <div class="brand-text">
+        <span class="brand-title">{% trans "Diagnóstico" %}</span>
+        <span class="brand-tagline">{% trans "Estado interno de arquitectura e integraciones" %}</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <a class="ghost diagnostico-back" href="{% url 'home' %}">
+        <i class="ph ph-arrow-left"></i> {% trans "Volver al inicio" %}
+      </a>
+      <form class="language-switcher" method="post" action="{% url 'set_language' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label class="sr-only" for="language-select">{% trans "Idioma" %}</label>
+        <select id="language-select" name="language" onchange="this.form.submit()">
+          {% for code, name in languages %}
+          <option value="{{ code }}"{% if code == current_language %} selected{% endif %}>{{ name }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+  </header>
+
+  <main class="diagnostico-main">
+    <section class="insights-grid" aria-label="{% trans 'Monitoreo de arquitectura e integraciones' %}">
+      <article class="insight-card">
+        <div class="insight-card__eyebrow">{% trans "Arquitectura distribuida" %}</div>
+        <h3>{% trans "Estado del sistema" %}</h3>
+        <div id="system-info-panel" class="insight-card__body">
+          <p class="historial-empty">{% trans "Cargando estado del sistema…" %}</p>
+        </div>
+      </article>
+      <article class="insight-card">
+        <div class="insight-card__eyebrow">{% trans "Servicio aliado" %}</div>
+        <h3>{% trans "Integración B2B" %}</h3>
+        <div id="ally-panel" class="insight-card__body">
+          <p class="historial-empty">{% trans "Consultando servicio aliado…" %}</p>
+        </div>
+      </article>
+      <article class="insight-card">
+        <div class="insight-card__eyebrow">{% trans "Adapter externo" %}</div>
+        <h3>{% trans "Open Charge Map" %}</h3>
+        <div id="ocm-panel" class="insight-card__body">
+          <p class="historial-empty">{% trans "Consultando estaciones de terceros…" %}</p>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  {{ frontend_config|json_script:"app-config" }}
+</body>
+</html>

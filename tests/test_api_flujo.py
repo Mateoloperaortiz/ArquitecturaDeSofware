@@ -28,6 +28,11 @@ class ApiFlujoReservaTests(APITestCase):
             potencia_kw="80.00",
             tipos_conector=["CCS2"],
         )
+        self.cargador_tipo2 = Cargador.objects.create(
+            estacion=self.estacion,
+            potencia_kw="22.00",
+            tipos_conector=["Tipo2"],
+        )
 
     def test_flujo_reserva_checkin_sesion_finalizar(self):
         inicio = timezone.now() + timedelta(hours=5)
@@ -84,6 +89,25 @@ class ApiFlujoReservaTests(APITestCase):
         )
         self.assertEqual(finalizar.status_code, 200)
         self.assertGreaterEqual(len(finalizar.json()["cobros"]), 1)
+
+    def test_disponibilidad_filtra_conector_incompatible(self):
+        inicio = timezone.now() + timedelta(hours=4)
+        fin = inicio + timedelta(hours=1)
+
+        disponibilidad = self.client.get(
+            "/api/v1/disponibilidad",
+            {
+                "inicio": inicio.isoformat(),
+                "fin": fin.isoformat(),
+                "estacion_id": self.estacion.id,
+                "tipo_conector": "CCS2",
+            },
+        )
+
+        self.assertEqual(disponibilidad.status_code, 200)
+        ids = {cargador["id"] for cargador in disponibilidad.json()}
+        self.assertIn(self.cargador.id, ids)
+        self.assertNotIn(self.cargador_tipo2.id, ids)
 
     def test_reserva_solapada_retorna_409(self):
         inicio = timezone.now() + timedelta(hours=6)

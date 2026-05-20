@@ -51,28 +51,23 @@
     </div>
   </header>
 
-  <section class="insights-grid" aria-label="{% trans 'Monitoreo de arquitectura e integraciones' %}">
-    <article class="insight-card">
-      <div class="insight-card__eyebrow">{% trans "Arquitectura distribuida" %}</div>
-      <h3>{% trans "Estado del sistema" %}</h3>
-      <div id="system-info-panel" class="insight-card__body">
-        <p class="historial-empty">{% trans "Cargando estado del sistema…" %}</p>
-      </div>
-    </article>
-    <article class="insight-card">
-      <div class="insight-card__eyebrow">{% trans "Servicio aliado" %}</div>
-      <h3>{% trans "Integración B2B" %}</h3>
-      <div id="ally-panel" class="insight-card__body">
-        <p class="historial-empty">{% trans "Consultando servicio aliado…" %}</p>
-      </div>
-    </article>
-    <article class="insight-card">
-      <div class="insight-card__eyebrow">{% trans "Adapter externo" %}</div>
-      <h3>{% trans "Open Charge Map" %}</h3>
-      <div id="ocm-panel" class="insight-card__body">
-        <p class="historial-empty">{% trans "Consultando estaciones de terceros…" %}</p>
-      </div>
-    </article>
+  <section class="hero" aria-label="{% trans 'Bienvenida' %}">
+    <div class="hero-content">
+      <h1 class="hero-title">{% trans "Encuentra tu próxima carga" %}</h1>
+      <p class="hero-subtitle">{% trans "Estaciones reales cerca de ti, reserva en segundos y paga sin sorpresas." %}</p>
+    </div>
+  </section>
+
+  <section class="hero-map" aria-label="{% trans 'Mapa de estaciones' %}">
+    <div id="station-map" class="station-map station-map--hero"></div>
+    <div class="hero-map__legend" aria-hidden="true">
+      <span class="hero-map__legend-item hero-map__legend-item--ocm">
+        <i class="ph-fill ph-map-pin"></i> {% trans "Estaciones reales" %}
+      </span>
+      <span class="hero-map__legend-item hero-map__legend-item--cargaya">
+        <i class="ph-fill ph-lightning"></i> {% trans "Red CargaYA" %}
+      </span>
+    </div>
   </section>
 
   <nav class="wizard-progress" aria-label="{% trans 'Progreso del proceso' %}">
@@ -128,13 +123,6 @@
             <p class="step-desc">{% trans "Selecciona tu ventana de tiempo y buscaremos los cargadores disponibles." %}</p>
           </div>
         </div>
-
-        <div class="step-1-tools">
-          <button type="button" id="btn-toggle-map" class="map-toggle">
-            <i class="ph ph-map-trifold"></i> {% trans "Ver mapa de estaciones" %}
-          </button>
-        </div>
-        <div id="station-map" class="station-map" hidden></div>
 
         <form id="form-disponibilidad" novalidate autocomplete="off">
           <div class="field-row">
@@ -203,8 +191,8 @@
         <div id="cost-estimate" class="cost-estimate-card" hidden></div>
 
         <input type="hidden" id="reserva-cargador-id" name="cargador_id">
-        <input type="hidden" id="reserva-usuario-id" name="usuario_id" value="1">
-        <input type="hidden" id="reserva-vehiculo-id" name="vehiculo_id" value="1">
+        <input type="hidden" id="reserva-usuario-id" name="usuario_id">
+        <input type="hidden" id="reserva-vehiculo-id" name="vehiculo_id">
         <input type="hidden" id="reserva-inicio" name="ventana_inicio">
         <input type="hidden" id="reserva-fin" name="ventana_fin">
         <input type="hidden" id="reserva-gracia" name="gracia_minutos" value="15">

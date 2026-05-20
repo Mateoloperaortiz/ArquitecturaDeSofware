@@ -228,12 +228,26 @@ def _handle_cuenta_local(request):
         user = User.objects.filter(is_superuser=False).order_by("id").first() or User.objects.filter(pk=1).first()
     if not user:
         return error_payload("not_found", _("Usuario no encontrado")), 404
+
+    vehiculo_activo = None
+    vehiculo = getattr(user, "vehiculos", None)
+    if vehiculo is not None:
+        v = vehiculo.order_by("id").first()
+        if v is not None:
+            vehiculo_activo = {
+                "id": v.id,
+                "placa": v.placa,
+                "tipo_conector": v.tipo_conector,
+                "capacidad_kwh": str(v.capacidad_kwh),
+            }
+
     return {
         "id": user.id,
         "username": user.username,
         "email": user.email,
         "estado_cuenta": getattr(user, "estado_cuenta", "ACTIVA"),
         "strikes_no_show": getattr(user, "strikes_no_show", 0),
+        "vehiculo_activo": vehiculo_activo,
     }, 200
 
 

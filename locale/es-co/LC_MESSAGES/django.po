@@ -521,3 +521,39 @@ msgstr "Autenticación requerida."
 
 msgid "Método de pago no encontrado."
 msgstr "Método de pago no encontrado."
+
+msgid "Encuentra tu próxima carga"
+msgstr "Encuentra tu próxima carga"
+
+msgid "Estaciones reales cerca de ti, reserva en segundos y paga sin sorpresas."
+msgstr "Estaciones reales cerca de ti, reserva en segundos y paga sin sorpresas."
+
+msgid "Bienvenida"
+msgstr "Bienvenida"
+
+msgid "Mapa de estaciones"
+msgstr "Mapa de estaciones"
+
+msgid "Estaciones reales"
+msgstr "Estaciones reales"
+
+msgid "Red CargaYA"
+msgstr "Red CargaYA"
+
+msgid "Estación real"
+msgstr "Estación real"
+
+msgid "Diagnóstico — CargaYA"
+msgstr "Diagnóstico — CargaYA"
+
+msgid "Diagnóstico"
+msgstr "Diagnóstico"
+
+msgid "Estado interno de arquitectura e integraciones"
+msgstr "Estado interno de arquitectura e integraciones"
+
+msgid "Volver al inicio"
+msgstr "Volver al inicio"
+
+msgid "Tu vehículo no es compatible con este cargador"
+msgstr "Tu vehículo no es compatible con este cargador"

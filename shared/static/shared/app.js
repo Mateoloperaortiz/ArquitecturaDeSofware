@@ -9,21 +9,29 @@
   const messages = config.messages || {};
   const tariffs = config.tariffs || {};
   const mapConfig = config.map || {};
+  const accountConfig = config.account || {};
 
   const t = (key, fallback = "") => messages[key] || fallback || key;
   const endpoint = (key, fallback) => endpoints[key] || fallback;
+  const normalizeId = (value) => {
+    const id = Number.parseInt(value, 10);
+    return Number.isNaN(id) ? null : id;
+  };
 
   const locale = (navigator.languages && navigator.languages[0]) || navigator.language || "es-CO";
   const dateFormatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
 
   const STORAGE_KEY = "cargaya_v1";
+  const configuredVehicle = accountConfig.vehiculo_activo || null;
 
   /* ── App State ──────────────────────────────────────────────── */
 
   const AppState = {
+    activeUserId: normalizeId(accountConfig.id || accountConfig.user_id),
+    activeVehicleId: normalizeId(configuredVehicle && configuredVehicle.id),
+    activeVehicleConnector: configuredVehicle && configuredVehicle.tipo_conector ? configuredVehicle.tipo_conector : null,
     searchParams: null,
     stations: [],
-    thirdPartyStations: [],
     cargadoresDisponibles: [],
     selectedCargadorId: null,
     selectedConnector: "",
@@ -96,6 +104,31 @@
       FINALIZADA: t("estadoFinalizada", "Finalizada"),
     };
     return map[estado] || estado;
+  };
+
+  const syncReservationIdentityFields = () => {
+    const userField = document.getElementById("reserva-usuario-id");
+    const vehicleField = document.getElementById("reserva-vehiculo-id");
+    if (userField) userField.value = AppState.activeUserId || "";
+    if (vehicleField) vehicleField.value = AppState.activeVehicleId || "";
+  };
+
+  const applyAccount = (account) => {
+    if (!account || typeof account !== "object") return;
+    const userId = normalizeId(account.id || account.user_id);
+    if (userId) AppState.activeUserId = userId;
+
+    const vehicle = account.vehiculo_activo || null;
+    if (vehicle && typeof vehicle === "object") {
+      const vehicleId = normalizeId(vehicle.id);
+      if (vehicleId) AppState.activeVehicleId = vehicleId;
+      if (vehicle.tipo_conector) AppState.activeVehicleConnector = vehicle.tipo_conector;
+    }
+
+    syncReservationIdentityFields();
+    if (AppState.cargadoresDisponibles.length) {
+      renderChargerGrid(AppState.cargadoresDisponibles);
+    }
   };
 
   /* ── Toast ──────────────────────────────────────────────────── */
@@ -254,7 +287,7 @@
 
   const initDateDefaults = () => {
     const now = new Date();
-    const start = new Date(now.getTime() + 4 * 60 * 60 * 1000);
+    const start = now;
     const end = new Date(start.getTime() + 60 * 60 * 1000);
     [["disp-inicio", start], ["disp-fin", end]].forEach(([id, val]) => {
       const el = document.getElementById(id);
@@ -297,16 +330,33 @@
     const connectors = Array.isArray(cargador.tipos_conector) ? cargador.tipos_conector : [];
     const stationName = cargador.estacion_nombre || `${t("stationFallback", "Estación")} ${cargador.estacion_id}`;
 
+    const vehicleConnector = AppState.activeVehicleConnector;
+    const compatible = !vehicleConnector || connectors.includes(vehicleConnector);
+
     const connectorsHtml = connectors
-      .map((c) => `<span class="connector-chip">${c}</span>`)
+      .map((c) => {
+        const match = vehicleConnector && c === vehicleConnector ? " connector-chip--match" : "";
+        return `<span class="connector-chip${match}">${c}</span>`;
+      })
       .join("");
+
+    const statusHtml = compatible
+      ? `<div class="charger-card__status">${estadoLabel(cargador.estado || "DISPONIBLE")}</div>`
+      : `<div class="charger-card__warn"><i class="ph-fill ph-warning-circle"></i> ${t("chargerIncompatible", "Tu vehículo no es compatible con este cargador")}</div>`;
 
     card.innerHTML = `
       <div class="charger-card__power">${potencia} <span class="charger-card__speed">${speed}</span></div>
       <div class="charger-card__station"><i class="ph ph-map-pin"></i> ${stationName}</div>
       ${connectorsHtml ? `<div class="charger-card__connectors">${connectorsHtml}</div>` : ""}
-      <div class="charger-card__status">${estadoLabel(cargador.estado || "DISPONIBLE")}</div>
+      ${statusHtml}
     `;
+
+    if (!compatible) {
+      card.classList.add("charger-card--incompatible");
+      card.setAttribute("aria-disabled", "true");
+      card.setAttribute("tabindex", "-1");
+      return card;
+    }
 
     const select = () => selectCharger(cargador.id, card, parseFloat(cargador.potencia_kw) || null);
     card.addEventListener("click", select);
@@ -605,9 +655,11 @@
   const fetchCuenta = async () => {
     try {
       const result = await requestJson("GET", endpoint("cuenta", "/api/v1/cuenta"), {});
+      const account = result.payload || {};
+      const { estado_cuenta, strikes_no_show = 0 } = account;
+      applyAccount(account);
       const badge = document.getElementById("cuenta-badge");
       if (!badge) return;
-      const { estado_cuenta, strikes_no_show } = result.payload;
       const toneClass = estado_cuenta === "ACTIVA"
         ? (strikes_no_show >= 2 ? "cuenta-badge--warn" : "cuenta-badge--ok")
         : "cuenta-badge--bad";
@@ -648,6 +700,9 @@
     }
   };
 
+  const stationPrefix = (station) =>
+    station.origen === "open_charge_map" ? "🌐" : "⚡";
+
   const populateStationSelect = (stations) => {
     const stationSelect = document.getElementById("disp-estacion");
     if (!stationSelect) return;
@@ -660,7 +715,7 @@
     stations.forEach((station) => {
       const option = document.createElement("option");
       option.value = station.id;
-      option.textContent = `${station.nombre} — ${station.ubicacion}`;
+      option.textContent = `${stationPrefix(station)} ${station.nombre} — ${station.ubicacion}`;
       stationSelect.appendChild(option);
     });
   };
@@ -670,184 +725,80 @@
       const result = await requestJson("GET", endpoint("estaciones", "/api/v1/estaciones"), {});
       AppState.stations = Array.isArray(result.payload) ? result.payload : [];
       populateStationSelect(AppState.stations);
+      renderMapMarkers();
     } catch {
       populateStationSelect([]);
-    }
-  };
-
-  const renderSystemInfo = (payload) => {
-    const panel = document.getElementById("system-info-panel");
-    if (!panel) return;
-    const services = Array.isArray(payload.services) ? payload.services : [];
-    if (!services.length) {
-      panel.innerHTML = `<p class="historial-empty">${t("systemInfoUnavailable", "No fue posible cargar el estado del sistema.")}</p>`;
-      return;
-    }
-    panel.innerHTML = `
-      <div class="insight-list">
-        ${services.map((service) => `
-          <div class="insight-item">
-            <div>
-              <strong>${service.name}</strong>
-              <div class="insight-item__meta">${service.url || ""}</div>
-            </div>
-            <span>${service.status}</span>
-          </div>
-        `).join("")}
-      </div>
-    `;
-  };
-
-  const fetchSystemInfo = async () => {
-    try {
-      const result = await requestJson("GET", endpoint("systemInfo", "/api/v1/system-info"), {});
-      renderSystemInfo(result.payload);
-    } catch {
-      renderSystemInfo({ services: [] });
-    }
-  };
-
-  const renderAlly = (payload) => {
-    const panel = document.getElementById("ally-panel");
-    if (!panel) return;
-    panel.innerHTML = `
-      <div class="insight-list">
-        <div class="insight-item">
-          <div>
-            <strong>${payload.team || t("allyTeamFallback", "Equipo aliado")}</strong>
-            <div class="insight-item__meta">${payload.source || ""}</div>
-          </div>
-          <span>${payload.available ? t("statusAvailable", "Disponible") : t("statusDegraded", "Degradado")}</span>
-        </div>
-        <div class="insight-item">
-          <div>${typeof payload.summary === "string" ? payload.summary : JSON.stringify(payload.summary || {})}</div>
-        </div>
-      </div>
-    `;
-  };
-
-  const fetchAlly = async () => {
-    try {
-      const result = await requestJson("GET", endpoint("ally", "/api/v1/integraciones/aliado"), {});
-      renderAlly(result.payload);
-    } catch {
-      renderAlly({ team: t("allyTeamFallback", "Equipo aliado"), source: "ally-service", available: false, summary: t("allyUnavailable", "La integración aliada no está disponible en este momento.") });
-    }
-  };
-
-  const renderOpenChargeMap = (payload) => {
-    const panel = document.getElementById("ocm-panel");
-    if (!panel) return;
-    const stations = Array.isArray(payload.stations) ? payload.stations : [];
-    AppState.thirdPartyStations = stations;
-    panel.innerHTML = `
-      <div class="insight-list">
-        <div class="insight-item">
-          <div>
-            <strong>${t("openChargeMapName", "Open Charge Map")}</strong>
-            <div class="insight-item__meta">${t("ocmStationsAdapted", "{count} estaciones adaptadas").replace("{count}", payload.count || 0)}</div>
-          </div>
-          <span>${stations.length ? t("statusOk", "Correcto") : t("statusEmpty", "Sin datos")}</span>
-        </div>
-        ${stations.slice(0, 2).map((station) => `
-          <div class="insight-item">
-            <div>
-              <strong>${station.name}</strong>
-              <div class="insight-item__meta">${station.address || ""}</div>
-            </div>
-          </div>
-        `).join("")}
-      </div>
-    `;
-  };
-
-  const fetchOpenChargeMap = async () => {
-    try {
-      const result = await requestJson("GET", endpoint("openChargeMap", "/api/v1/integraciones/open-charge-map"), {});
-      renderOpenChargeMap(result.payload);
-    } catch {
-      renderOpenChargeMap({ count: 0, stations: [] });
     }
   };
 
   /* ── Map ────────────────────────────────────────────────────── */
 
   let mapInstance = null;
+  let stationMarkerLayer = null;
 
-  const initMap = () => {
-    if (mapInstance) return;
+  const ensureMap = () => {
+    if (mapInstance) return mapInstance;
     const mapEl = document.getElementById("station-map");
-    if (!mapEl || typeof L === "undefined") return;
+    if (!mapEl || typeof L === "undefined") return null;
 
-    mapInstance = L.map(mapEl).setView([mapConfig.lat || 6.2442, mapConfig.lng || -75.5812], mapConfig.zoom || 12);
+    mapInstance = L.map(mapEl, { scrollWheelZoom: false }).setView(
+      [mapConfig.lat || 6.2442, mapConfig.lng || -75.5812],
+      mapConfig.zoom || 12,
+    );
     L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/">OpenStreetMap</a> &copy; <a href="https://carto.com/">CARTO</a>',
       subdomains: "abcd",
       maxZoom: 19,
     }).addTo(mapInstance);
-
-    const stationSelect = document.getElementById("disp-estacion");
+    stationMarkerLayer = L.layerGroup().addTo(mapInstance);
 
     window.__selectMapStation = (val) => {
-      if (stationSelect) stationSelect.value = val;
-      const el = document.getElementById("station-map");
-      if (el) el.hidden = true;
-      const btn = document.getElementById("btn-toggle-map");
-      if (btn) btn.innerHTML = `<i class="ph ph-map-trifold"></i> ${t("showStationMap", "Ver mapa de estaciones")}`;
+      const stationSelect = document.getElementById("disp-estacion");
+      if (stationSelect) {
+        stationSelect.value = String(val);
+        stationSelect.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      const advanced = document.querySelector(".advanced-options");
+      if (advanced && !advanced.open) advanced.open = true;
+      const step1 = document.getElementById("step-1");
+      if (step1) step1.scrollIntoView({ behavior: "smooth", block: "start" });
     };
+
+    setTimeout(() => mapInstance && mapInstance.invalidateSize(), 60);
+    return mapInstance;
+  };
+
+  const renderMapMarkers = () => {
+    const map = ensureMap();
+    if (!map || !stationMarkerLayer) return;
+    stationMarkerLayer.clearLayers();
 
     AppState.stations
       .filter((station) => station.latitud != null && station.longitud != null)
       .forEach((station) => {
-      const marker = L.circleMarker([station.latitud, station.longitud], {
-        radius: 10,
-        color: "#22D3EE",
-        fillColor: "#22D3EE",
-        fillOpacity: 0.8,
-        weight: 2,
-      }).addTo(mapInstance);
-
-      let optionValue = "";
-      if (stationSelect) {
-        Array.from(stationSelect.options).forEach((opt) => {
-          const shortName = station.nombre.replace("CargaYA ", "");
-          if (opt.text.includes(shortName)) optionValue = opt.value;
-        });
-      }
-
-      const selectBtn = optionValue
-        ? `<button onclick="window.__selectMapStation('${optionValue}')" style="margin-top:6px;padding:4px 10px;background:#22D3EE;color:#000;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;">${t("selectButton", "Seleccionar")}</button>`
-        : "";
-      marker.bindPopup(`<b>${station.nombre}</b><br>${selectBtn}`);
-    });
-
-    AppState.thirdPartyStations
-      .filter((station) => station.latitud != null && station.longitud != null)
-      .forEach((station) => {
+        const isOcm = station.origen === "open_charge_map";
+        const color = isOcm ? "#4ADE80" : "#22D3EE";
         const marker = L.circleMarker([station.latitud, station.longitud], {
-          radius: 8,
-          color: "#4ADE80",
-          fillColor: "#4ADE80",
-          fillOpacity: 0.65,
+          radius: isOcm ? 11 : 9,
+          color,
+          fillColor: color,
+          fillOpacity: 0.85,
           weight: 2,
-        }).addTo(mapInstance);
-        marker.bindPopup(`<b>${station.name}</b><br>${station.address || ""}`);
-      });
-  };
+        }).addTo(stationMarkerLayer);
 
-  const toggleMap = () => {
-    const mapEl = document.getElementById("station-map");
-    const btn = document.getElementById("btn-toggle-map");
-    if (!mapEl) return;
-    const isHidden = mapEl.hidden;
-    mapEl.hidden = !isHidden;
-    if (!isHidden) {
-      if (btn) btn.innerHTML = `<i class="ph ph-map-trifold"></i> ${t("showStationMap", "Ver mapa de estaciones")}`;
-    } else {
-      if (btn) btn.innerHTML = `<i class="ph ph-x"></i> ${t("hideStationMap", "Cerrar mapa")}`;
-      initMap();
-      if (mapInstance) setTimeout(() => mapInstance.invalidateSize(), 50);
-    }
+        const label = isOcm
+          ? t("stationLabelOcm", "Estación real")
+          : t("stationLabelCargaya", "Red CargaYA");
+        const selectBtn = `<button onclick="window.__selectMapStation(${station.id})" style="margin-top:8px;padding:5px 12px;background:${color};color:#000;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;">${t("selectButton", "Seleccionar")}</button>`;
+        marker.bindPopup(`
+          <div style="min-width:180px">
+            <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:#94a3b8">${label}</div>
+            <b>${station.nombre}</b><br>
+            <span style="color:#94a3b8;font-size:12px">${station.ubicacion || ""}</span><br>
+            ${selectBtn}
+          </div>
+        `);
+      });
   };
 
   /* ── Step Handlers ──────────────────────────────────────────── */
@@ -859,6 +810,9 @@
     if (!validateForm(form)) return;
 
     const payload = createPayload(form);
+    if (!payload.tipo_conector && AppState.activeVehicleConnector) {
+      payload.tipo_conector = AppState.activeVehicleConnector;
+    }
     AppState.searchParams = payload;
 
     setButtonLoading("btn-buscar", true);
@@ -886,11 +840,15 @@
   // Step 2 → create reservation
   const handleCrearReserva = async () => {
     if (!AppState.selectedCargadorId) return;
+    if (!AppState.activeUserId || !AppState.activeVehicleId) {
+      showToast(t("activeVehicleRequired", "No hay un vehículo activo para crear la reserva."), "error");
+      return;
+    }
 
     setButtonLoading("btn-reservar", true);
     const payload = {
-      usuario_id: 1,
-      vehiculo_id: 1,
+      usuario_id: AppState.activeUserId,
+      vehiculo_id: AppState.activeVehicleId,
       cargador_id: AppState.selectedCargadorId,
       ventana_inicio: AppState.searchParams ? toIsoDateTime(AppState.searchParams.inicio) : "",
       ventana_fin: AppState.searchParams ? toIsoDateTime(AppState.searchParams.fin) : "",
@@ -1127,20 +1085,16 @@
     loadState();       // restore persisted session first
     initDateDefaults();
     initConnectorPicker();
+    syncReservationIdentityFields();
 
+    ensureMap();
     fetchStations();
-    fetchSystemInfo();
-    fetchAlly();
-    fetchOpenChargeMap();
     fetchCuenta();
     fetchHistorial();
 
     // Step 1
     const formDisp = document.getElementById("form-disponibilidad");
     if (formDisp) formDisp.addEventListener("submit", handleBuscarCargadores);
-
-    const btnToggleMap = document.getElementById("btn-toggle-map");
-    if (btnToggleMap) btnToggleMap.addEventListener("click", toggleMap);
 
     // Step 2
     const btnReservar = document.getElementById("btn-reservar");
