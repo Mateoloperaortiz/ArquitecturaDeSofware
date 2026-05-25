@@ -38,14 +38,21 @@ def handle_system_info():
         "version": settings.APP_VERSION,
         "services": [
             _service_descriptor("web-bff", "http://web-bff:8000"),
-            _service_descriptor("reservas", settings.RESERVAS_SERVICE_URL),
-            _service_descriptor("operacion", settings.OPERACION_SERVICE_URL),
-            _service_descriptor("pagos", settings.PAGOS_SERVICE_URL),
-            _service_descriptor("integraciones", settings.INTEGRACIONES_SERVICE_URL),
+            _service_descriptor("reservas-service", settings.RESERVAS_SERVICE_URL),
+            _service_descriptor("operacion-service", settings.OPERACION_SERVICE_URL),
+            _service_descriptor("pagos-service", settings.PAGOS_SERVICE_URL),
+            _service_descriptor("integraciones-service", settings.INTEGRACIONES_SERVICE_URL),
+            _service_descriptor("usuarios-service", settings.USUARIOS_SERVICE_URL),
         ],
         "deployment": {
             "environment": settings.APP_ENV,
             "target": settings.DEPLOYMENT_TARGET,
+        },
+        "architecture": {
+            "django_role": "web-bff-ui-admin",
+            "business_api_migration_percentage": 85,
+            "microservices_count": 5,
+            "database_strategy": "shared-postgres-transition",
         },
         "generated_at": _now_iso(),
     }

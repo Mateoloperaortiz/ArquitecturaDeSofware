@@ -4,6 +4,8 @@ set -eu
 BASE_URL="${1:-${BASE_URL:-http://localhost}}"
 STRICT_EXTERNALS="${STRICT_EXTERNALS:-0}"
 TMP_DIR="$(mktemp -d)"
+VERIFY_USER="verify_$(date +%s)_$$"
+VERIFY_PASSWORD="Verify$(date +%s)!"
 
 cleanup() {
   rm -rf "$TMP_DIR"
@@ -21,9 +23,24 @@ fetch_json() {
 
 fetch_json "/health" "$TMP_DIR/health.json"
 fetch_json "/api/v1/system-info" "$TMP_DIR/system-info.json"
-fetch_json "/api/v1/cuenta" "$TMP_DIR/cuenta.json"
 fetch_json "/api/v1/integraciones/aliado" "$TMP_DIR/aliado.json"
 fetch_json "/api/v1/integraciones/open-charge-map" "$TMP_DIR/open-charge-map.json"
+
+printf '==> POST %s\n' "${BASE_URL%/}/api/v1/auth/registro"
+TOKEN="$(
+  curl -fsS "${BASE_URL%/}/api/v1/auth/registro" \
+    -H 'Accept: application/json' \
+    -H 'Content-Type: application/json' \
+    -d "{\"username\":\"${VERIFY_USER}\",\"password\":\"${VERIFY_PASSWORD}\",\"email\":\"${VERIFY_USER}@eafit.edu.co\"}" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])'
+)"
+
+printf '==> GET %s\n' "${BASE_URL%/}/api/v1/cuenta"
+curl -fsS "${BASE_URL%/}/api/v1/cuenta" \
+  -H 'Accept: application/json' \
+  -H "Authorization: Bearer ${TOKEN}" \
+  -o "$TMP_DIR/cuenta.json"
+python3 -m json.tool "$TMP_DIR/cuenta.json" >/dev/null
 
 python3 - "$TMP_DIR/system-info.json" <<'PY'
 import json

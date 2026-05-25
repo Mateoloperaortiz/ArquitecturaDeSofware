@@ -58,7 +58,24 @@ class MicroserviceContractsTests(APITestCase):
         self.assertEqual(payload["system"], "CargaYA")
         self.assertIn("services", payload)
         self.assertIn("deployment", payload)
+        self.assertIn("architecture", payload)
         self.assertIn("generated_at", payload)
+        service_names = {service["name"] for service in payload["services"]}
+        self.assertSetEqual(
+            service_names,
+            {
+                "web-bff",
+                "reservas-service",
+                "operacion-service",
+                "pagos-service",
+                "integraciones-service",
+                "usuarios-service",
+            },
+        )
+        self.assertEqual(payload["architecture"]["django_role"], "web-bff-ui-admin")
+        self.assertGreaterEqual(payload["architecture"]["business_api_migration_percentage"], 70)
+        self.assertEqual(payload["architecture"]["microservices_count"], 5)
+        self.assertEqual(payload["architecture"]["database_strategy"], "shared-postgres-transition")
 
     def test_integracion_aliado_retorna_mock_resiliente_sin_url(self):
         response = self.client.get("/api/v1/integraciones/aliado")
